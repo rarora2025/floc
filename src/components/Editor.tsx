@@ -36,19 +36,45 @@ export const Editor: React.FC = () => {
           '&': {
             height: '100%',
             fontSize: '14px',
-            fontFamily: 'Monaco, Menlo, "Courier New", monospace'
+            fontFamily: 'Monaco, Menlo, "Courier New", monospace',
+            backgroundColor: '#1e1e1e',
+            color: '#d4d4d4'
           },
           '.cm-scroller': {
             overflow: 'auto',
             fontFamily: 'Monaco, Menlo, "Courier New", monospace'
           },
           '.cm-content': {
-            padding: '10px 0'
+            padding: '10px 0',
+            caretColor: '#d4d4d4'
           },
           '.cm-line': {
             padding: '0 10px'
+          },
+          '.cm-cursor': {
+            borderLeftColor: '#d4d4d4'
+          },
+          '&.cm-focused .cm-cursor': {
+            borderLeftColor: '#d4d4d4'
+          },
+          '&.cm-focused .cm-selectionBackground, ::selection': {
+            backgroundColor: '#264f78'
+          },
+          '.cm-selectionBackground': {
+            backgroundColor: '#264f78'
+          },
+          '.cm-activeLine': {
+            backgroundColor: '#2a2a2a'
+          },
+          '.cm-gutters': {
+            backgroundColor: '#1e1e1e',
+            color: '#858585',
+            border: 'none'
+          },
+          '.cm-activeLineGutter': {
+            backgroundColor: '#2a2a2a'
           }
-        })
+        }, { dark: true })
       ]
     });
 
