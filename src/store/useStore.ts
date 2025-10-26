@@ -1,57 +1,56 @@
 import { create } from 'zustand';
-import { Project, Document } from '../types';
+import { Document, Project, Version, SaveStatus } from '../types';
 
 interface AppState {
-  // Current project
+  // Project State
   currentProject: Project | null;
   setCurrentProject: (project: Project | null) => void;
 
-  // Current document
+  // Document State
   currentDocument: Document | null;
-  setCurrentDocument: (document: Document | null) => void;
+  setCurrentDocument: (doc: Document | null) => void;
+  documents: Document[];
+  addDocument: (doc: Document) => void;
+  updateDocument: (id: string, content: string) => void;
+  deleteDocument: (id: string) => void;
 
-  // Document content
-  documentContent: string;
-  setDocumentContent: (content: string) => void;
+  // Save Status
+  saveStatus: SaveStatus;
+  setSaveStatus: (status: SaveStatus) => void;
 
-  // Save status
-  saveStatus: 'saved' | 'saving' | 'error';
-  setSaveStatus: (status: 'saved' | 'saving' | 'error') => void;
-
-  // UI state
-  sidebarCollapsed: boolean;
-  toggleSidebar: () => void;
-
-  // Recent projects
-  recentProjects: string[];
-  addRecentProject: (path: string) => void;
+  // Versions
+  versions: Version[];
+  addVersion: (version: Version) => void;
 }
 
 export const useStore = create<AppState>((set) => ({
-  // Current project
   currentProject: null,
   setCurrentProject: (project) => set({ currentProject: project }),
 
-  // Current document
   currentDocument: null,
-  setCurrentDocument: (document) => set({ currentDocument: document }),
+  setCurrentDocument: (doc) => set({ currentDocument: doc }),
 
-  // Document content
-  documentContent: '',
-  setDocumentContent: (content) => set({ documentContent: content }),
+  documents: [],
+  addDocument: (doc) => set((state) => ({
+    documents: [...state.documents, doc]
+  })),
+  updateDocument: (id, content) => set((state) => ({
+    documents: state.documents.map(doc =>
+      doc.id === id ? { ...doc, content, updatedAt: new Date() } : doc
+    ),
+    currentDocument: state.currentDocument?.id === id
+      ? { ...state.currentDocument, content, updatedAt: new Date() }
+      : state.currentDocument
+  })),
+  deleteDocument: (id) => set((state) => ({
+    documents: state.documents.filter(doc => doc.id !== id)
+  })),
 
-  // Save status
-  saveStatus: 'saved',
+  saveStatus: { status: 'idle' },
   setSaveStatus: (status) => set({ saveStatus: status }),
 
-  // UI state
-  sidebarCollapsed: false,
-  toggleSidebar: () => set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
-
-  // Recent projects
-  recentProjects: [],
-  addRecentProject: (path) =>
-    set((state) => ({
-      recentProjects: [path, ...state.recentProjects.filter((p) => p !== path)].slice(0, 10),
-    })),
+  versions: [],
+  addVersion: (version) => set((state) => ({
+    versions: [...state.versions, version]
+  })),
 }));

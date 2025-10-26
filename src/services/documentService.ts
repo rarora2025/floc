@@ -1,58 +1,60 @@
+import { Document } from '../types';
+import { FileConverter } from '../utils/fileConverters';
+import { FileSystemService } from './fileSystem';
+
 export class DocumentService {
   /**
-   * Create a new document
+   * Import file and convert to document
    */
-  static async createDocument(projectPath: string, name: string) {
-    return await window.electronAPI.createDocument(projectPath, name);
+  static async importFile(
+    file: File,
+    projectHandle: FileSystemDirectoryHandle
+  ): Promise<Document> {
+    // Convert to text
+    const content = await FileConverter.convertToText(file);
+
+    // Generate document name
+    const baseName = file.name.replace(/\.(docx|pdf)$/, '');
+    const documentName = `${baseName}.txt`;
+
+    // Save to file system
+    await FileSystemService.saveDocument(projectHandle, documentName, content);
+
+    // Create document object
+    const doc: Document = {
+      id: crypto.randomUUID(),
+      name: documentName,
+      content,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      path: `documents/${documentName}`
+    };
+
+    return doc;
   }
 
   /**
-   * Delete a document
+   * Create new blank document
    */
-  static async deleteDocument(projectPath: string, documentId: string) {
-    return await window.electronAPI.deleteDocument(projectPath, documentId);
-  }
+  static async createNewDocument(
+    projectHandle: FileSystemDirectoryHandle,
+    name: string
+  ): Promise<Document> {
+    const documentName = name.endsWith('.txt') ? name : `${name}.txt`;
+    const content = '';
 
-  /**
-   * Rename a document
-   */
-  static async renameDocument(projectPath: string, documentId: string, newName: string) {
-    return await window.electronAPI.renameDocument(projectPath, documentId, newName);
-  }
+    // Save to file system
+    await FileSystemService.saveDocument(projectHandle, documentName, content);
 
-  /**
-   * Load document content
-   */
-  static async loadDocument(projectPath: string, documentId: string) {
-    return await window.electronAPI.loadDocument(projectPath, documentId);
-  }
+    const doc: Document = {
+      id: crypto.randomUUID(),
+      name: documentName,
+      content,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      path: `documents/${documentName}`
+    };
 
-  /**
-   * Save document content
-   */
-  static async saveDocument(projectPath: string, documentId: string, content: string) {
-    return await window.electronAPI.saveDocument(projectPath, documentId, content);
-  }
-
-  /**
-   * Import a file (DOCX or PDF)
-   */
-  static async importFile(projectPath: string): Promise<{ success: boolean; documentId?: string; error?: string }> {
-    const result = await window.electronAPI.showOpenDialog({
-      properties: ['openFile'],
-      title: 'Import File',
-      buttonLabel: 'Import',
-      filters: [
-        { name: 'Documents', extensions: ['docx', 'pdf'] },
-        { name: 'Word Documents', extensions: ['docx'] },
-        { name: 'PDF Files', extensions: ['pdf'] },
-      ],
-    });
-
-    if (result.canceled || result.filePaths.length === 0) {
-      return { success: false, error: 'Import canceled' };
-    }
-
-    return await window.electronAPI.importFile(projectPath, result.filePaths[0]);
+    return doc;
   }
 }

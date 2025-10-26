@@ -1,82 +1,34 @@
 {
   "name": "floc",
-  "version": "1.0.0",
-  "description": "Cross-platform Academic Text Editor",
-  "main": "dist-electron/main.js",
+  "private": true,
+  "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node electron/build.js",
-    "preview": "vite preview",
-    "electron:dev": "concurrently \"npm run dev\" \"wait-on http://localhost:5173 && cross-env NODE_ENV=development node electron/build.js && electron .\"",
-    "electron:build": "npm run build && electron-builder",
-    "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0"
-  },
-  "keywords": [
-    "academic",
-    "writing",
-    "editor",
-    "mla",
-    "chicago"
-  ],
-  "author": "",
-  "license": "ISC",
-  "build": {
-    "appId": "com.floc.editor",
-    "productName": "Floc",
-    "files": [
-      "dist/**/*",
-      "dist-electron/**/*"
-    ],
-    "directories": {
-      "output": "release"
-    },
-    "mac": {
-      "category": "public.app-category.productivity",
-      "target": [
-        "dmg"
-      ]
-    },
-    "win": {
-      "target": [
-        "nsis"
-      ]
-    },
-    "linux": {
-      "target": [
-        "AppImage",
-        "deb"
-      ],
-      "category": "Office"
-    }
-  },
-  "devDependencies": {
-    "@types/node": "^24.9.1",
-    "@types/react": "^19.2.2",
-    "@types/react-dom": "^19.2.2",
-    "@types/uuid": "^10.0.0",
-    "@typescript-eslint/eslint-plugin": "^8.46.2",
-    "@typescript-eslint/parser": "^8.46.2",
-    "@vitejs/plugin-react": "^5.1.0",
-    "concurrently": "^9.2.1",
-    "cross-env": "^10.1.0",
-    "electron": "^38.4.0",
-    "electron-builder": "^26.0.12",
-    "esbuild": "^0.25.11",
-    "eslint": "^9.38.0",
-    "eslint-config-prettier": "^10.1.8",
-    "prettier": "^3.6.2",
-    "typescript": "^5.9.3",
-    "vite": "^7.1.12",
-    "wait-on": "^9.0.1"
+    "build": "tsc && vite build",
+    "preview": "vite preview"
   },
   "dependencies": {
-    "mammoth": "^1.11.0",
-    "pdf-parse": "^2.4.5",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "simple-git": "^3.28.0",
-    "uuid": "^13.0.0",
-    "zustand": "^5.0.8"
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "@codemirror/state": "^6.4.0",
+    "@codemirror/view": "^6.23.0",
+    "@codemirror/commands": "^6.3.3",
+    "@codemirror/language": "^6.10.0",
+    "@codemirror/theme-one-dark": "^6.1.2",
+    "mammoth": "^1.6.0",
+    "pdfjs-dist": "^3.11.174",
+    "jspdf": "^2.5.1",
+    "zustand": "^4.4.7",
+    "date-fns": "^3.0.6"
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.43",
+    "@types/react-dom": "^18.2.17",
+    "@typescript-eslint/eslint-plugin": "^6.14.0",
+    "@typescript-eslint/parser": "^6.14.0",
+    "@vitejs/plugin-react": "^4.2.1",
+    "typescript": "^5.2.2",
+    "vite": "^5.0.8"
   }
 }

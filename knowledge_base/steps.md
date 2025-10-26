@@ -1,646 +1,1432 @@
-# Implementation Plan: Cross-Platform Academic Text Editor
+# Implementation Steps: Text Editor Web App
 
-## Overview
-This document outlines the phased implementation plan for building a cross-platform desktop Academic Text Editor using Electron and React. The project targets students, researchers, and writers who need an offline tool for writing and formatting academic papers in MLA or Chicago style.
+This document provides a detailed step-by-step guide for implementing the text editor web application described in requirements.md.
 
----
+## Phase 0: Project Setup & Dependencies
 
-## Phase 0: Project Setup & Architecture Foundation
+### 1. Initialize React Project
+```bash
+npm create vite@latest floc -- --template react-ts
+cd floc
+npm install
+```
 
-### Step 0.1: Initialize Development Environment
-- [ ] Set up project repository with Git
-- [ ] Initialize Electron + React + TypeScript project
-- [ ] Configure build tools (Vite/Webpack for React, Electron Forge/Builder for packaging)
-- [ ] Set up development scripts (dev server, hot reload)
-- [ ] Configure linting (ESLint) and formatting (Prettier)
-- [ ] Set up basic cross-platform testing environment
+### 2. Install Core Dependencies
+```bash
+# Editor
+npm install @codemirror/state @codemirror/view @codemirror/commands @codemirror/language @codemirror/theme-one-dark
 
-### Step 0.2: Define Core Architecture
-- [ ] Design application architecture with clear separation:
-  - Main process (Electron backend, file system operations)
-  - Renderer process (React UI)
-  - IPC communication layer between main and renderer
-- [ ] Create folder structure:
-  ```
-  /electron (main process code)
-  /src (renderer/React code)
-    /components
-    /services
-    /store
-    /types
-    /utils
-  ```
-- [ ] Set up state management (Zustand/Redux for React state)
-- [ ] Define TypeScript interfaces for core data models:
-  - Project metadata
-  - Document structure
-  - Version history entries
-  - Export settings
+# File Processing
+npm install mammoth pdf-parse
 
-### Step 0.3: Configure Security & Best Practices
-- [ ] Enable Electron security features:
-  - Context isolation in renderer
-  - Disable nodeIntegration
-  - Use preload scripts for IPC
-  - Enable sandbox where possible
-- [ ] Set up secure IPC channels with typed contracts
-- [ ] Configure Content Security Policy (CSP)
+# PDF Generation
+npm install jspdf
 
----
+# State Management
+npm install zustand
 
-## Phase 1: Project & File Management Foundation
+# Utilities
+npm install date-fns
+```
 
-### Step 1.1: Project Directory System
-- [ ] Implement project creation in main process:
-  - Use `app.getPath()` to determine default project location
-  - Create project directory structure (metadata, documents, history folders)
-  - Generate project metadata JSON file
-- [ ] Handle cross-platform path resolution (Windows/Mac/Linux)
-- [ ] Create file system service with error handling:
-  - Read/write operations
-  - Directory creation/deletion
-  - Permission checks
+### 3. Install Dev Dependencies
+```bash
+npm install -D @types/mammoth @types/pdf-parse
+```
 
-### Step 1.2: Document File Management
-- [ ] Implement document creation:
-  - Create new blank `.txt` files
-  - Generate unique document IDs
-  - Update project metadata with new documents
-- [ ] Implement document deletion with confirmation
-- [ ] Implement document renaming
-- [ ] Handle file encoding (UTF-8 standard)
-
-### Step 1.3: File Import Functionality
-- [ ] Set up file dialog for import (`.docx` and `.pdf` support)
-- [ ] Implement DOCX text extraction:
-  - Research and integrate library (e.g., `mammoth`, `docx`)
-  - Extract plain text content (no formatting)
-  - Handle paragraph breaks and basic structure
-  - Test with various DOCX files (simple and complex)
-- [ ] Implement PDF text extraction:
-  - Research and integrate library (e.g., `pdf-parse`, `pdf.js`)
-  - Extract text content
-  - Handle potential OCR/scanned PDF warnings
-  - Test with text-based PDFs
-- [ ] Save imported content as plain text in project
-- [ ] Optionally store original file for reference
-
-### Step 1.4: Project Loading & Switching
-- [ ] Implement "Open Project" functionality with folder picker
-- [ ] Load project metadata and document list
-- [ ] Handle corrupted or missing project files gracefully
-- [ ] Implement recent projects list
+### 4. Project Structure Setup
+Create the following directory structure:
+```
+src/
+├── components/
+│   ├── DocumentList.tsx
+│   ├── Editor.tsx
+│   ├── StatusBar.tsx
+│   ├── ExportModal.tsx
+│   └── VersionHistory.tsx
+├── services/
+│   ├── fileSystem.ts
+│   ├── documentService.ts
+│   ├── versionService.ts
+│   └── exportService.ts
+├── store/
+│   └── useStore.ts
+├── types/
+│   └── index.ts
+├── utils/
+│   ├── fileConverters.ts
+│   └── formatters.ts
+└── App.tsx
+```
 
 ---
 
-## Phase 2: Core Text Editor Implementation
+## Phase 1: Type Definitions & Store
 
-### Step 2.1: Basic Editor Component
-- [ ] Research and select text editor component:
-  - Options: CodeMirror 6, Monaco Editor, or custom textarea
-  - Must support: large documents, undo/redo, monospaced font
-  - Should enable future spellcheck integration
-- [ ] Integrate chosen editor into React app
-- [ ] Configure monospaced font (e.g., Consolas, Monaco, Courier New)
-- [ ] Set up basic styling (dark/light theme support)
-- [ ] Implement responsive layout (editor takes available space)
+### 1. Define TypeScript Types (src/types/index.ts)
+```typescript
+export interface Document {
+  id: string;
+  name: string;
+  content: string;
+  createdAt: Date;
+  updatedAt: Date;
+  path: string;
+}
 
-### Step 2.2: Document Sidebar Navigation
-- [ ] Create left sidebar React component
-- [ ] Display list of documents from current project
-- [ ] Implement document selection (load content into editor)
-- [ ] Show active document highlight
-- [ ] Add document actions (rename, delete icons)
-- [ ] Make sidebar collapsible/resizable
+export interface Project {
+  id: string;
+  name: string;
+  directoryHandle?: FileSystemDirectoryHandle;
+  documents: Document[];
+  createdAt: Date;
+}
 
-### Step 2.3: Editor Core Features
-- [ ] Ensure undo/redo works (multiple levels)
-- [ ] Implement copy/paste (strip formatting on paste)
-- [ ] Add keyboard shortcuts:
-  - Ctrl/Cmd+Z (undo)
-  - Ctrl/Cmd+Y (redo)
-  - Ctrl/Cmd+C/V/X (copy/paste/cut)
-- [ ] Test performance with large documents (50-100 pages)
-- [ ] Optimize rendering if needed (virtualization for very long documents)
+export interface Version {
+  id: string;
+  documentId: string;
+  content: string;
+  timestamp: Date;
+  summary?: string;
+}
 
-### Step 2.4: Find & Replace
-- [ ] Implement Find dialog/overlay (Ctrl/Cmd+F)
-- [ ] Add search functionality:
-  - Case-sensitive toggle
-  - Whole word toggle
-  - Navigate next/previous match
-  - Highlight all matches in editor
-- [ ] Implement Replace dialog (Ctrl/Cmd+H)
-- [ ] Add replace functionality:
-  - Replace single occurrence
-  - Replace all occurrences
-  - Preview before replace
+export interface ExportMetadata {
+  authorName: string;
+  professorName: string;
+  courseName: string;
+  date: string;
+  title: string;
+  format: 'MLA' | 'Chicago';
+}
 
-### Step 2.5: Page Break Indicators
-- [ ] Calculate page break positions based on format settings:
-  - Page size (letter: 8.5" x 11")
-  - Margins (1 inch all sides)
-  - Font size (12pt)
-  - Line spacing (double-spaced)
-  - Approximate lines per page (~27 for MLA)
-- [ ] Render visual page break lines in editor (dashed horizontal lines)
-- [ ] Update page breaks dynamically as user types
-- [ ] Make page breaks non-editable/non-selectable
+export interface SaveStatus {
+  status: 'idle' | 'saving' | 'saved' | 'error';
+  lastSaved?: Date;
+}
+```
 
----
+### 2. Create Zustand Store (src/store/useStore.ts)
+```typescript
+import { create } from 'zustand';
+import { Document, Project, Version, SaveStatus } from '../types';
 
-## Phase 3: Auto-Save & Status System
+interface AppState {
+  // Project State
+  currentProject: Project | null;
+  setCurrentProject: (project: Project | null) => void;
 
-### Step 3.1: Auto-Save Implementation
-- [ ] Set up debounced save mechanism:
-  - Trigger save 1-2 seconds after last keystroke
-  - Alternative: periodic save every 5 seconds if changes exist
-- [ ] Implement save function in main process (write to disk)
-- [ ] Track document dirty state (unsaved changes flag)
-- [ ] Handle save errors gracefully (disk full, permissions, etc.)
+  // Document State
+  currentDocument: Document | null;
+  setCurrentDocument: (doc: Document | null) => void;
+  documents: Document[];
+  addDocument: (doc: Document) => void;
+  updateDocument: (id: string, content: string) => void;
+  deleteDocument: (id: string) => void;
 
-### Step 3.2: Save Status UI
-- [ ] Create status indicator component
-- [ ] Display states:
-  - "Saved" (green/neutral)
-  - "Saving..." (in progress)
-  - "Error: Could not save" (alert)
-- [ ] Position prominently (top of editor or status bar)
-- [ ] Add visual feedback (icon + text)
+  // Save Status
+  saveStatus: SaveStatus;
+  setSaveStatus: (status: SaveStatus) => void;
 
-### Step 3.3: Manual Save
-- [ ] Implement manual save command (Ctrl/Cmd+S)
-- [ ] Trigger same save function as auto-save
-- [ ] Update status indicator
-- [ ] Add to application menu (File → Save)
+  // Versions
+  versions: Version[];
+  addVersion: (version: Version) => void;
+}
 
----
+export const useStore = create<AppState>((set) => ({
+  currentProject: null,
+  setCurrentProject: (project) => set({ currentProject: project }),
 
-## Phase 4: Version History System
+  currentDocument: null,
+  setCurrentDocument: (doc) => set({ currentDocument: doc }),
 
-### Step 4.1: Version Storage Mechanism
-- [ ] Research approach (decide between custom or Git-based):
-  - Option A: Store timestamped copies of entire document
-  - Option B: Use local Git repository for versioning (recommended)
-- [ ] Implement chosen versioning system:
-  - Create version on significant saves (time-based or manual checkpoints)
-  - Store with timestamp and optional description
-  - Organize in `.history` subfolder or Git commits
-- [ ] Handle storage efficiency (avoid excessive disk usage)
+  documents: [],
+  addDocument: (doc) => set((state) => ({
+    documents: [...state.documents, doc]
+  })),
+  updateDocument: (id, content) => set((state) => ({
+    documents: state.documents.map(doc =>
+      doc.id === id ? { ...doc, content, updatedAt: new Date() } : doc
+    ),
+    currentDocument: state.currentDocument?.id === id
+      ? { ...state.currentDocument, content, updatedAt: new Date() }
+      : state.currentDocument
+  })),
+  deleteDocument: (id) => set((state) => ({
+    documents: state.documents.filter(doc => doc.id !== id)
+  })),
 
-### Step 4.2: Version History UI
-- [ ] Create History panel/modal component
-- [ ] Display list of versions with:
-  - Timestamp
-  - File size or change description
-  - Preview snippet
-- [ ] Implement version actions:
-  - Preview (read-only view)
-  - Restore (with confirmation dialog)
-  - Compare (stretch goal)
+  saveStatus: { status: 'idle' },
+  setSaveStatus: (status) => set({ saveStatus: status }),
 
-### Step 4.3: Version Restore Functionality
-- [ ] Implement restore operation:
-  - Create backup of current version before restore
-  - Replace editor content with selected version
-  - Update document file
-  - Show confirmation and success message
-
-### Step 4.4: Diff View (Stretch Goal)
-- [ ] Research diff library (e.g., `diff`, `jsdiff`)
-- [ ] Implement side-by-side or inline diff view
-- [ ] Highlight added/removed text
-- [ ] Allow navigation between changes
+  versions: [],
+  addVersion: (version) => set((state) => ({
+    versions: [...state.versions, version]
+  })),
+}));
+```
 
 ---
 
-## Phase 5: Export to MLA Format
+## Phase 2: File System Service
 
-### Step 5.1: Export Workflow & UI
-- [ ] Create Export dialog component
-- [ ] Add export trigger (File → Export → MLA)
-- [ ] Design form to collect metadata:
-  - Author's name
-  - Instructor's name
-  - Course name/number
-  - Date of submission
-  - Paper title
-- [ ] Cache metadata per project for convenience
-- [ ] Validate required fields
+### 1. Implement File System Access (src/services/fileSystem.ts)
+```typescript
+export class FileSystemService {
+  /**
+   * Request access to Downloads directory or let user choose location
+   */
+  static async requestProjectDirectory(projectName: string): Promise<FileSystemDirectoryHandle> {
+    // Request directory picker from user
+    const dirHandle = await window.showDirectoryPicker({
+      mode: 'readwrite',
+      startIn: 'downloads'
+    });
 
-### Step 5.2: MLA Template Creation
-- [ ] Create HTML/CSS template for MLA format:
-  - Times New Roman 12pt font (or fallback serif)
-  - 1-inch margins (all sides)
-  - Double-spacing for all text
-  - Running header: right-aligned last name + page number
-  - First page heading: name, instructor, course, date (left-aligned, double-spaced)
-  - Title: centered, Title Case
-  - Body text: 0.5-inch paragraph indent
-- [ ] Use CSS `@page` rules for page layout
-- [ ] Implement header/footer with page numbers
+    return dirHandle;
+  }
 
-### Step 5.3: Content Processing for MLA
-- [ ] Parse document content
-- [ ] Apply paragraph indentation (first line 0.5")
-- [ ] Insert heading on first page only
-- [ ] Insert title after heading
-- [ ] Format body text with proper spacing
-- [ ] Handle Works Cited section (detect and place properly)
-- [ ] Ensure page breaks work correctly (heading only on page 1)
+  /**
+   * Create project directory structure
+   */
+  static async initializeProjectStructure(
+    rootHandle: FileSystemDirectoryHandle,
+    projectName: string
+  ): Promise<FileSystemDirectoryHandle> {
+    // Create project_[name] directory
+    const projectDir = await rootHandle.getDirectoryHandle(
+      `project_${projectName}`,
+      { create: true }
+    );
 
-### Step 5.4: PDF Generation for MLA
-- [ ] Implement PDF generation using Electron's `printToPDF()`:
-  - Create hidden BrowserWindow with formatted HTML
-  - Configure print settings (margins, page size)
-  - Generate PDF buffer
-  - Save to user-selected location
-- [ ] Test cross-platform font availability (Times New Roman)
-- [ ] Verify output against official MLA samples
-- [ ] Handle errors (font missing, PDF generation failure)
+    // Create subdirectories
+    await projectDir.getDirectoryHandle('documents', { create: true });
+    await projectDir.getDirectoryHandle('versions', { create: true });
 
-### Step 5.5: Quality Assurance for MLA
-- [ ] Create test cases with sample documents
-- [ ] Visual comparison with official MLA examples
-- [ ] Verify all formatting rules:
-  - Margins correct
-  - Font and size correct
-  - Spacing correct
-  - Headers/page numbers positioned correctly
-  - First page heading and title formatted correctly
+    // Create metadata.json
+    const metadataFile = await projectDir.getFileHandle('metadata.json', { create: true });
+    const writable = await metadataFile.createWritable();
+    await writable.write(JSON.stringify({
+      name: projectName,
+      createdAt: new Date().toISOString(),
+      documents: []
+    }, null, 2));
+    await writable.close();
 
----
+    return projectDir;
+  }
 
-## Phase 6: Export to Chicago Format
+  /**
+   * Save document to file system
+   */
+  static async saveDocument(
+    projectHandle: FileSystemDirectoryHandle,
+    documentName: string,
+    content: string
+  ): Promise<void> {
+    const docsDir = await projectHandle.getDirectoryHandle('documents');
+    const fileHandle = await docsDir.getFileHandle(documentName, { create: true });
+    const writable = await fileHandle.createWritable();
+    await writable.write(content);
+    await writable.close();
+  }
 
-### Step 6.1: Chicago Export UI
-- [ ] Add Chicago option to Export dialog
-- [ ] Collect same metadata as MLA (with note about title page)
-- [ ] Add UI indication that title page will be included
+  /**
+   * Load document from file system
+   */
+  static async loadDocument(
+    projectHandle: FileSystemDirectoryHandle,
+    documentName: string
+  ): Promise<string> {
+    const docsDir = await projectHandle.getDirectoryHandle('documents');
+    const fileHandle = await docsDir.getFileHandle(documentName);
+    const file = await fileHandle.getFile();
+    return await file.text();
+  }
 
-### Step 6.2: Chicago Template Creation
-- [ ] Create HTML/CSS template for Chicago title page:
-  - Title centered, approximately 1/3 down page
-  - Author name centered below title
-  - Course name, instructor, date (centered, separate lines)
-  - No page number on title page
-- [ ] Create HTML/CSS template for Chicago body:
-  - Times New Roman 12pt font
-  - 1-inch margins
-  - Double-spacing
-  - Page numbers in header (top-right, just number, starting from page 2)
-  - 0.5-inch paragraph indent
+  /**
+   * List all documents in project
+   */
+  static async listDocuments(
+    projectHandle: FileSystemDirectoryHandle
+  ): Promise<string[]> {
+    const docsDir = await projectHandle.getDirectoryHandle('documents');
+    const documents: string[] = [];
 
-### Step 6.3: Content Processing for Chicago
-- [ ] Generate title page with user metadata
-- [ ] Format body text starting on page 2
-- [ ] Apply paragraph indentation
-- [ ] Handle Bibliography section (detect and start on new page)
-- [ ] Preserve footnote markers if present (manual citations)
+    for await (const entry of docsDir.values()) {
+      if (entry.kind === 'file') {
+        documents.push(entry.name);
+      }
+    }
 
-### Step 6.4: PDF Generation for Chicago
-- [ ] Implement two-part PDF generation:
-  - Title page layout
-  - Body text layout
-- [ ] Ensure page numbering starts at 2 for body
-- [ ] Test against Chicago/Turabian guidelines
-- [ ] Verify title page has no number, body starts at 2
+    return documents;
+  }
 
-### Step 6.5: Quality Assurance for Chicago
-- [ ] Create test cases with sample documents
-- [ ] Visual comparison with official Chicago examples
-- [ ] Verify formatting rules compliance
-
----
-
-## Phase 7: Additional Editor Features & Polish
-
-### Step 7.1: Window Management
-- [ ] Implement window resizing (sidebar and editor adjust)
-- [ ] Add full-screen mode (distraction-free writing)
-- [ ] Hide sidebar in full-screen (optional)
-- [ ] Implement collapsible sidebar
-- [ ] Save window size/position preferences
-
-### Step 7.2: Menu System
-- [ ] Create application menu (File, Edit, View, Help)
-- [ ] File menu:
-  - New Project
-  - Open Project
-  - Import Document
-  - Export (MLA/Chicago)
-  - Recent Projects
-  - Exit
-- [ ] Edit menu:
-  - Undo/Redo
-  - Cut/Copy/Paste
-  - Find
-  - Replace
-- [ ] View menu:
-  - Toggle Sidebar
-  - Full Screen
-  - Toggle Line Numbers (optional)
-- [ ] Help menu:
-  - Documentation
-  - About
-
-### Step 7.3: Keyboard Shortcuts
-- [ ] Implement comprehensive shortcuts
-- [ ] Handle platform differences (Cmd on Mac, Ctrl on Win/Linux)
-- [ ] Create shortcuts reference (Help menu or overlay)
-
-### Step 7.4: Theme Support
-- [ ] Implement light/dark theme toggle
-- [ ] Apply theme to entire app (sidebar, editor, dialogs)
-- [ ] Save theme preference
-- [ ] Optionally follow system theme
-
-### Step 7.5: Line Numbers (Optional)
-- [ ] Add toggle for line numbers in editor
-- [ ] Configure editor to show/hide line numbers
-- [ ] Save preference
+  /**
+   * Save version snapshot
+   */
+  static async saveVersion(
+    projectHandle: FileSystemDirectoryHandle,
+    documentName: string,
+    content: string,
+    versionNumber: number
+  ): Promise<void> {
+    const versionsDir = await projectHandle.getDirectoryHandle('versions');
+    const fileName = `${documentName.replace('.txt', '')}_v${versionNumber}.txt`;
+    const fileHandle = await versionsDir.getFileHandle(fileName, { create: true });
+    const writable = await fileHandle.createWritable();
+    await writable.write(content);
+    await writable.close();
+  }
+}
+```
 
 ---
 
-## Phase 8: Cross-Platform Packaging & Testing
+## Phase 3: File Upload & Conversion
 
-### Step 8.1: Build Configuration
-- [ ] Configure Electron Forge/Builder for multi-platform builds
-- [ ] Set up platform-specific settings:
-  - Windows: EXE/MSI installer
-  - macOS: DMG installer, code signing
-  - Linux: AppImage, DEB, RPM
-- [ ] Configure app icons for each platform
-- [ ] Set up auto-updater configuration (optional for v1)
+### 1. Create File Converters (src/utils/fileConverters.ts)
+```typescript
+import mammoth from 'mammoth';
+import * as pdfjsLib from 'pdfjs-dist';
 
-### Step 8.2: Cross-Platform Testing
-- [ ] Test on Windows:
-  - File paths
-  - Font availability
-  - PDF generation
-  - Keyboard shortcuts
-  - Window behavior
-- [ ] Test on macOS:
-  - Same tests as Windows
-  - Cmd vs Ctrl shortcuts
-  - Native feel (title bar, dialogs)
-- [ ] Test on Linux:
-  - Multiple distributions (Ubuntu, Fedora)
-  - Font fallbacks
-  - File permissions
-  - AppImage/DEB installation
+export class FileConverter {
+  /**
+   * Convert .docx to plain text
+   */
+  static async docxToText(file: File): Promise<string> {
+    const arrayBuffer = await file.arrayBuffer();
+    const result = await mammoth.extractRawText({ arrayBuffer });
+    return result.value;
+  }
 
-### Step 8.3: Performance Testing
-- [ ] Test with various document sizes:
-  - Small (1-5 pages)
-  - Medium (10-30 pages)
-  - Large (50-100 pages)
-  - Very large (200+ pages)
-- [ ] Measure load times
-- [ ] Test auto-save performance
-- [ ] Test export speed
-- [ ] Optimize bottlenecks
+  /**
+   * Convert PDF to plain text
+   */
+  static async pdfToText(file: File): Promise<string> {
+    const arrayBuffer = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
 
-### Step 8.4: Error Handling & Edge Cases
-- [ ] Test import failures (corrupted files)
-- [ ] Test save failures (disk full, permissions)
-- [ ] Test missing fonts in PDF generation
-- [ ] Test project loading with missing files
-- [ ] Test version restore edge cases
-- [ ] Add user-friendly error messages for all failures
+    let fullText = '';
 
----
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const textContent = await page.getTextContent();
+      const pageText = textContent.items
+        .map((item: any) => item.str)
+        .join(' ');
+      fullText += pageText + '\n\n';
+    }
 
-## Phase 9: Documentation & User Experience
+    return fullText;
+  }
 
-### Step 9.1: User Documentation
-- [ ] Create user manual/guide:
-  - Getting started
-  - Creating projects
-  - Importing documents
-  - Using the editor
-  - Version history
-  - Exporting to MLA/Chicago
-- [ ] Create in-app help system
-- [ ] Add tooltips for UI elements
+  /**
+   * Convert uploaded file based on type
+   */
+  static async convertToText(file: File): Promise<string> {
+    const extension = file.name.split('.').pop()?.toLowerCase();
 
-### Step 9.2: Onboarding Experience
-- [ ] Create first-run wizard or tutorial
-- [ ] Show tips for new users
-- [ ] Create sample project with example document
+    switch (extension) {
+      case 'docx':
+        return await this.docxToText(file);
+      case 'pdf':
+        return await this.pdfToText(file);
+      case 'txt':
+        return await file.text();
+      default:
+        throw new Error(`Unsupported file type: ${extension}`);
+    }
+  }
+}
+```
 
-### Step 9.3: Accessibility
-- [ ] Ensure keyboard navigation works throughout app
-- [ ] Add ARIA labels for screen readers
-- [ ] Test with accessibility tools
-- [ ] Ensure sufficient color contrast
+### 2. Create Document Service (src/services/documentService.ts)
+```typescript
+import { Document } from '../types';
+import { FileConverter } from '../utils/fileConverters';
+import { FileSystemService } from './fileSystem';
 
----
+export class DocumentService {
+  /**
+   * Import file and convert to document
+   */
+  static async importFile(
+    file: File,
+    projectHandle: FileSystemDirectoryHandle
+  ): Promise<Document> {
+    // Convert to text
+    const content = await FileConverter.convertToText(file);
 
-## Phase 10: Future-Proofing & Architecture for Extensions
+    // Generate document name
+    const baseName = file.name.replace(/\.(docx|pdf)$/, '');
+    const documentName = `${baseName}.txt`;
 
-### Step 10.1: Prepare for Spellcheck Integration
-- [ ] Ensure editor component supports Chromium spellchecker
-- [ ] Use `contenteditable` or compatible element
-- [ ] Structure code to enable `webPreferences.spellcheck` easily
-- [ ] Plan context menu for spelling suggestions
+    // Save to file system
+    await FileSystemService.saveDocument(projectHandle, documentName, content);
 
-### Step 10.2: Prepare for AI Assistant Integration
-- [ ] Design API/interface for AI module:
-  - Access to document content
-  - Ability to insert/suggest text
-  - Event system for user actions
-- [ ] Reserve UI space for right sidebar panel
-- [ ] Create plugin/module architecture
-- [ ] Separate network/AI logic from core editor
+    // Create document object
+    const doc: Document = {
+      id: crypto.randomUUID(),
+      name: documentName,
+      content,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      path: `documents/${documentName}`
+    };
 
-### Step 10.3: Modular Service Layer
-- [ ] Ensure services are well-separated:
-  - File system service
-  - Version control service
-  - Export service
-  - AI service (placeholder for future)
-- [ ] Use dependency injection or similar pattern
-- [ ] Document internal APIs for future extensions
+    return doc;
+  }
 
-### Step 10.4: Plugin System Consideration
-- [ ] Research plugin architectures (if planning long-term extensibility)
-- [ ] Design message-passing mechanism for plugins
-- [ ] Consider security implications
-- [ ] Document plugin API (even if not exposing publicly yet)
+  /**
+   * Create new blank document
+   */
+  static async createNewDocument(
+    projectHandle: FileSystemDirectoryHandle,
+    name: string
+  ): Promise<Document> {
+    const documentName = name.endsWith('.txt') ? name : `${name}.txt`;
+    const content = '';
 
----
+    // Save to file system
+    await FileSystemService.saveDocument(projectHandle, documentName, content);
 
-## Phase 11: Release Preparation
+    const doc: Document = {
+      id: crypto.randomUUID(),
+      name: documentName,
+      content,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      path: `documents/${documentName}`
+    };
 
-### Step 11.1: Final QA & Bug Fixes
-- [ ] Comprehensive testing across all platforms
-- [ ] Fix all critical bugs
-- [ ] Address high-priority UX issues
-- [ ] Performance optimization final pass
-
-### Step 11.2: Release Build
-- [ ] Create production builds for all platforms
-- [ ] Code sign applications (macOS/Windows)
-- [ ] Test installers on clean systems
-- [ ] Prepare update mechanism (if applicable)
-
-### Step 11.3: Distribution
-- [ ] Set up download/distribution method:
-  - Website download
-  - GitHub Releases
-  - Microsoft Store/Mac App Store (optional)
-- [ ] Create marketing materials (screenshots, description)
-- [ ] Prepare release notes
-
-### Step 11.4: Support Infrastructure
-- [ ] Set up issue tracker (GitHub Issues or similar)
-- [ ] Create FAQ
-- [ ] Set up feedback mechanism
-- [ ] Plan update schedule
+    return doc;
+  }
+}
+```
 
 ---
 
-## Future Enhancements (Post-V1)
+## Phase 4: Editor Component with CodeMirror
 
-### Planned Features for Future Releases:
-1. **AI Writing Assistant Sidebar**
-   - GPT-powered research and writing help
-   - Contextual suggestions
-   - Outline generation
-   - Privacy-conscious implementation
+### 1. Create Editor Component (src/components/Editor.tsx)
+```typescript
+import React, { useEffect, useRef } from 'react';
+import { EditorView, basicSetup } from '@codemirror/basic-setup';
+import { EditorState } from '@codemirror/state';
+import { keymap } from '@codemirror/view';
+import { defaultKeymap } from '@codemirror/commands';
+import { useStore } from '../store/useStore';
 
-2. **Spellcheck & Grammar**
-   - Enable Electron native spellchecker
-   - Context menu for corrections
-   - Grammar suggestions (AI or library-based)
+export const Editor: React.FC = () => {
+  const editorRef = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<EditorView | null>(null);
+  const currentDocument = useStore(state => state.currentDocument);
+  const updateDocument = useStore(state => state.updateDocument);
+  const setSaveStatus = useStore(state => state.setSaveStatus);
 
-3. **Additional Export Formats**
-   - APA style
-   - Custom style templates
-   - DOCX export
+  useEffect(() => {
+    if (!editorRef.current || !currentDocument) return;
 
-4. **Enhanced Version Control**
-   - Branch-like feature for different drafts
-   - More granular diff views
-   - Annotations/comments on versions
+    // Create editor state
+    const state = EditorState.create({
+      doc: currentDocument.content,
+      extensions: [
+        basicSetup,
+        keymap.of(defaultKeymap),
+        EditorView.lineNumbers(),
+        EditorView.updateListener.of((update) => {
+          if (update.docChanged) {
+            const newContent = update.state.doc.toString();
+            updateDocument(currentDocument.id, newContent);
+            setSaveStatus({ status: 'saving' });
+          }
+        })
+      ]
+    });
 
-5. **Collaboration Features**
-   - Optional cloud sync
-   - Multi-device access
-   - Real-time collaboration (major undertaking)
+    // Create editor view
+    const view = new EditorView({
+      state,
+      parent: editorRef.current
+    });
 
-6. **Citation Management**
-   - Integration with Zotero or similar
-   - Automatic citation formatting
-   - Bibliography generation
+    viewRef.current = view;
 
-7. **Markdown Support**
-   - Optional markdown mode
-   - Preview pane
-   - Export with markdown rendering
+    return () => {
+      view.destroy();
+    };
+  }, [currentDocument?.id]);
 
-8. **Mobile Companion App**
-   - View/light editing on mobile
-   - Sync via local network or cloud
+  return (
+    <div className="editor-container">
+      <div ref={editorRef} />
+    </div>
+  );
+};
+```
 
----
+### 2. Add Page Break Visualization
+Add custom extension to CodeMirror for page breaks:
+```typescript
+import { Decoration, DecorationSet, EditorView } from '@codemirror/view';
+import { ViewPlugin, ViewUpdate } from '@codemirror/view';
 
-## Technical Dependencies & Tools
+// Detect page break markers (e.g., "---pagebreak---")
+const pageBreakPlugin = ViewPlugin.fromClass(class {
+  decorations: DecorationSet;
 
-### Core Technologies:
-- **Electron** (cross-platform desktop framework)
-- **React** (UI framework)
-- **TypeScript** (type safety)
-- **Vite** or **Webpack** (bundling)
-- **Electron Forge** or **Electron Builder** (packaging)
+  constructor(view: EditorView) {
+    this.decorations = this.buildDecorations(view);
+  }
 
-### Libraries to Research/Integrate:
-- **Text Editor**: CodeMirror 6, Monaco Editor, or Lexical
-- **DOCX Parsing**: mammoth.js, docx
-- **PDF Parsing**: pdf-parse, pdf.js
-- **PDF Generation**: Electron's printToPDF API with HTML/CSS templates
-- **Diff Library**: jsdiff, diff
-- **Version Control**: simple-git (if using Git-based versioning)
-- **State Management**: Zustand, Redux Toolkit, or Context API
+  update(update: ViewUpdate) {
+    if (update.docChanged || update.viewportChanged) {
+      this.decorations = this.buildDecorations(update.view);
+    }
+  }
 
-### Development Tools:
-- **ESLint** (linting)
-- **Prettier** (formatting)
-- **Jest** or **Vitest** (testing)
-- **Playwright** or **Spectron** (E2E testing for Electron)
+  buildDecorations(view: EditorView) {
+    const builder = new RangeSetBuilder<Decoration>();
 
----
+    for (let { from, to } of view.visibleRanges) {
+      const text = view.state.doc.sliceString(from, to);
+      const regex = /---pagebreak---/g;
+      let match;
 
-## Success Metrics
+      while (match = regex.exec(text)) {
+        const pos = from + match.index;
+        builder.add(
+          pos,
+          pos + match[0].length,
+          Decoration.line({ class: 'page-break-line' })
+        );
+      }
+    }
 
-### V1 Release Goals:
-- [ ] Application runs on Windows, macOS, and Linux
-- [ ] Successfully imports DOCX and PDF files
-- [ ] Provides distraction-free editing experience
-- [ ] Auto-saves reliably (no data loss)
-- [ ] Version history accessible and functional
-- [ ] MLA export matches official guidelines (validated)
-- [ ] Chicago export matches official guidelines (validated)
-- [ ] Loads in under 5 seconds
-- [ ] Handles 100-page documents smoothly
-- [ ] User documentation complete
-- [ ] Zero critical bugs at release
-
----
-
-## Timeline Estimates (Rough)
-
-**Phase 0-1** (Setup & Project Management): 1-2 weeks
-**Phase 2** (Editor Implementation): 2-3 weeks
-**Phase 3** (Auto-Save): 1 week
-**Phase 4** (Version History): 2 weeks
-**Phase 5** (MLA Export): 2-3 weeks
-**Phase 6** (Chicago Export): 1-2 weeks
-**Phase 7** (Polish): 1-2 weeks
-**Phase 8** (Packaging & Testing): 2 weeks
-**Phase 9** (Documentation): 1 week
-**Phase 10** (Future-proofing): 1 week
-**Phase 11** (Release): 1 week
-
-**Total Estimated Time**: 16-23 weeks (4-6 months)
-
-*Note: These are rough estimates for a single full-time developer. Actual time may vary based on team size, experience, and unforeseen challenges.*
+    return builder.finish();
+  }
+}, {
+  decorations: v => v.decorations
+});
+```
 
 ---
 
-## Risk Mitigation
+## Phase 5: Auto-Save Functionality
 
-### Key Risks & Mitigation Strategies:
+### 1. Create Auto-Save Hook (src/hooks/useAutoSave.ts)
+```typescript
+import { useEffect, useRef } from 'react';
+import { useStore } from '../store/useStore';
+import { FileSystemService } from '../services/fileSystem';
 
-1. **PDF/DOCX Import Quality**
-   - Risk: Poor text extraction from complex documents
-   - Mitigation: Extensive testing with diverse files; clear user expectations; warnings for incompatible formats
+export const useAutoSave = (debounceMs: number = 1000) => {
+  const currentDocument = useStore(state => state.currentDocument);
+  const currentProject = useStore(state => state.currentProject);
+  const setSaveStatus = useStore(state => state.setSaveStatus);
+  const addVersion = useStore(state => state.addVersion);
 
-2. **PDF Export Formatting Accuracy**
-   - Risk: Generated PDFs don't match official style guides
-   - Mitigation: Early validation against official samples; automated tests; manual QA review
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const lastSavedContentRef = useRef<string>('');
 
-3. **Cross-Platform Compatibility**
-   - Risk: Features work differently on different OS
-   - Mitigation: Test early and often on all platforms; use platform-specific testers; follow Electron best practices
+  useEffect(() => {
+    if (!currentDocument || !currentProject?.directoryHandle) return;
 
-4. **Performance with Large Documents**
-   - Risk: Editor becomes sluggish with very large files
-   - Mitigation: Performance testing in early phases; consider virtualization; optimize rendering
+    // Skip if content hasn't changed
+    if (currentDocument.content === lastSavedContentRef.current) return;
 
-5. **Data Loss**
-   - Risk: Auto-save or version history failures
-   - Mitigation: Robust error handling; extensive testing of save mechanisms; user warnings for errors
+    // Clear existing timeout
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+    }
 
-6. **Font Availability**
-   - Risk: Times New Roman or other fonts not available on all systems
-   - Mitigation: Embed fonts or use reliable fallbacks; test on minimal OS installations
+    // Set saving status
+    setSaveStatus({ status: 'saving' });
+
+    // Debounced save
+    timeoutRef.current = setTimeout(async () => {
+      try {
+        // Save to file system
+        await FileSystemService.saveDocument(
+          currentProject.directoryHandle!,
+          currentDocument.name,
+          currentDocument.content
+        );
+
+        // Create version snapshot
+        const versionNumber = Date.now();
+        await FileSystemService.saveVersion(
+          currentProject.directoryHandle!,
+          currentDocument.name,
+          currentDocument.content,
+          versionNumber
+        );
+
+        // Add version to store
+        addVersion({
+          id: crypto.randomUUID(),
+          documentId: currentDocument.id,
+          content: currentDocument.content,
+          timestamp: new Date()
+        });
+
+        // Update save status
+        setSaveStatus({
+          status: 'saved',
+          lastSaved: new Date()
+        });
+
+        lastSavedContentRef.current = currentDocument.content;
+      } catch (error) {
+        console.error('Auto-save failed:', error);
+        setSaveStatus({ status: 'error' });
+      }
+    }, debounceMs);
+
+    return () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+    };
+  }, [currentDocument?.content]);
+};
+```
+
+### 2. Create Status Bar Component (src/components/StatusBar.tsx)
+```typescript
+import React from 'react';
+import { useStore } from '../store/useStore';
+import { formatDistanceToNow } from 'date-fns';
+
+export const StatusBar: React.FC = () => {
+  const saveStatus = useStore(state => state.saveStatus);
+
+  const getStatusText = () => {
+    switch (saveStatus.status) {
+      case 'saving':
+        return 'Saving...';
+      case 'saved':
+        return saveStatus.lastSaved
+          ? `Saved ${formatDistanceToNow(saveStatus.lastSaved, { addSuffix: true })}`
+          : 'Saved';
+      case 'error':
+        return 'Error saving';
+      default:
+        return '';
+    }
+  };
+
+  return (
+    <div className="status-bar">
+      <span className={`status-text status-${saveStatus.status}`}>
+        {getStatusText()}
+      </span>
+    </div>
+  );
+};
+```
 
 ---
 
-## Conclusion
+## Phase 6: Document List Sidebar
 
-This implementation plan provides a structured approach to building the Academic Text Editor from foundation to release. Each phase builds on the previous, allowing for iterative testing and refinement. The modular architecture and future-proofing steps ensure the application can evolve with new features (AI assistant, spellcheck, etc.) while maintaining stability and performance.
+### 1. Create Document List Component (src/components/DocumentList.tsx)
+```typescript
+import React from 'react';
+import { useStore } from '../store/useStore';
+import { DocumentService } from '../services/documentService';
 
-By following this plan, the development team can deliver a robust, cross-platform writing tool that meets the core needs of academic writers while laying the groundwork for future enhancements.
+export const DocumentList: React.FC = () => {
+  const documents = useStore(state => state.documents);
+  const currentDocument = useStore(state => state.currentDocument);
+  const setCurrentDocument = useStore(state => state.setCurrentDocument);
+  const addDocument = useStore(state => state.addDocument);
+  const currentProject = useStore(state => state.currentProject);
+
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files;
+    if (!files || !currentProject?.directoryHandle) return;
+
+    for (const file of Array.from(files)) {
+      try {
+        const doc = await DocumentService.importFile(file, currentProject.directoryHandle);
+        addDocument(doc);
+      } catch (error) {
+        console.error('Failed to import file:', error);
+        alert(`Failed to import ${file.name}`);
+      }
+    }
+  };
+
+  const handleNewDocument = async () => {
+    if (!currentProject?.directoryHandle) return;
+
+    const name = prompt('Enter document name:');
+    if (!name) return;
+
+    try {
+      const doc = await DocumentService.createNewDocument(
+        currentProject.directoryHandle,
+        name
+      );
+      addDocument(doc);
+      setCurrentDocument(doc);
+    } catch (error) {
+      console.error('Failed to create document:', error);
+      alert('Failed to create document');
+    }
+  };
+
+  return (
+    <div className="document-list">
+      <div className="document-list-header">
+        <h2>Documents</h2>
+        <div className="document-actions">
+          <button onClick={handleNewDocument}>New</button>
+          <label htmlFor="file-upload" className="upload-button">
+            Upload
+          </label>
+          <input
+            id="file-upload"
+            type="file"
+            accept=".txt,.docx,.pdf"
+            multiple
+            onChange={handleFileUpload}
+            style={{ display: 'none' }}
+          />
+        </div>
+      </div>
+
+      <ul className="document-items">
+        {documents.map(doc => (
+          <li
+            key={doc.id}
+            className={currentDocument?.id === doc.id ? 'active' : ''}
+            onClick={() => setCurrentDocument(doc)}
+          >
+            {doc.name}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+```
+
+---
+
+## Phase 7: Export to PDF (MLA/Chicago)
+
+### 1. Create Export Service (src/services/exportService.ts)
+```typescript
+import jsPDF from 'jspdf';
+import { ExportMetadata } from '../types';
+
+export class ExportService {
+  /**
+   * Export document in MLA format
+   */
+  static exportMLA(content: string, metadata: ExportMetadata): void {
+    const doc = new jsPDF({
+      orientation: 'portrait',
+      unit: 'in',
+      format: 'letter'
+    });
+
+    // Set font
+    doc.setFont('times', 'normal');
+    doc.setFontSize(12);
+
+    const margin = 1;
+    const pageWidth = 8.5;
+    const pageHeight = 11;
+    const textWidth = pageWidth - (margin * 2);
+    let y = margin;
+
+    // MLA Header (top left)
+    doc.text(metadata.authorName, margin, y);
+    y += 0.5; // Double spacing
+    doc.text(metadata.professorName, margin, y);
+    y += 0.5;
+    doc.text(metadata.courseName, margin, y);
+    y += 0.5;
+    doc.text(metadata.date, margin, y);
+    y += 0.5;
+
+    // Title (centered)
+    doc.text(metadata.title, pageWidth / 2, y, { align: 'center' });
+    y += 0.5;
+
+    // Body text (double-spaced)
+    const lines = doc.splitTextToSize(content, textWidth);
+    lines.forEach((line: string) => {
+      if (y > pageHeight - margin) {
+        doc.addPage();
+        y = margin;
+      }
+      doc.text(line, margin, y);
+      y += 0.25; // Double spacing (12pt font * 2 = 24pt = 0.25in approximately)
+    });
+
+    // Add page numbers with last name (top right)
+    const pageCount = doc.getNumberOfPages();
+    const lastName = metadata.authorName.split(' ').pop() || '';
+
+    for (let i = 1; i <= pageCount; i++) {
+      doc.setPage(i);
+      doc.text(`${lastName} ${i}`, pageWidth - margin, 0.5, { align: 'right' });
+    }
+
+    // Save
+    doc.save(`${metadata.title}_MLA.pdf`);
+  }
+
+  /**
+   * Export document in Chicago format
+   */
+  static exportChicago(content: string, metadata: ExportMetadata): void {
+    const doc = new jsPDF({
+      orientation: 'portrait',
+      unit: 'in',
+      format: 'letter'
+    });
+
+    doc.setFont('times', 'normal');
+    doc.setFontSize(12);
+
+    const margin = 1;
+    const pageWidth = 8.5;
+    const pageHeight = 11;
+    const textWidth = pageWidth - (margin * 2);
+
+    // Title Page
+    let y = pageHeight / 3;
+    doc.setFontSize(14);
+    doc.text(metadata.title, pageWidth / 2, y, { align: 'center' });
+    y += 1;
+
+    doc.setFontSize(12);
+    doc.text(`By ${metadata.authorName}`, pageWidth / 2, y, { align: 'center' });
+    y += 1;
+
+    doc.text(metadata.courseName, pageWidth / 2, y, { align: 'center' });
+    y += 0.5;
+    doc.text(metadata.professorName, pageWidth / 2, y, { align: 'center' });
+    y += 0.5;
+    doc.text(metadata.date, pageWidth / 2, y, { align: 'center' });
+
+    // Add new page for content
+    doc.addPage();
+    y = margin;
+
+    // Body text (double-spaced)
+    const lines = doc.splitTextToSize(content, textWidth);
+    lines.forEach((line: string) => {
+      if (y > pageHeight - margin) {
+        doc.addPage();
+        y = margin;
+      }
+      doc.text(line, margin, y);
+      y += 0.25; // Double spacing
+    });
+
+    // Add page numbers (centered at bottom, starting from page 2)
+    const pageCount = doc.getNumberOfPages();
+    for (let i = 2; i <= pageCount; i++) {
+      doc.setPage(i);
+      doc.text(`${i - 1}`, pageWidth / 2, pageHeight - 0.5, { align: 'center' });
+    }
+
+    // Save
+    doc.save(`${metadata.title}_Chicago.pdf`);
+  }
+
+  /**
+   * Export based on selected format
+   */
+  static export(content: string, metadata: ExportMetadata): void {
+    if (metadata.format === 'MLA') {
+      this.exportMLA(content, metadata);
+    } else {
+      this.exportChicago(content, metadata);
+    }
+  }
+}
+```
+
+### 2. Create Export Modal Component (src/components/ExportModal.tsx)
+```typescript
+import React, { useState } from 'react';
+import { ExportMetadata } from '../types';
+import { ExportService } from '../services/exportService';
+import { useStore } from '../store/useStore';
+
+interface Props {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+export const ExportModal: React.FC<Props> = ({ isOpen, onClose }) => {
+  const currentDocument = useStore(state => state.currentDocument);
+
+  const [metadata, setMetadata] = useState<ExportMetadata>({
+    authorName: '',
+    professorName: '',
+    courseName: '',
+    date: new Date().toLocaleDateString('en-US'),
+    title: '',
+    format: 'MLA'
+  });
+
+  const handleExport = () => {
+    if (!currentDocument) return;
+
+    // Validate required fields
+    if (!metadata.authorName || !metadata.title) {
+      alert('Please fill in all required fields');
+      return;
+    }
+
+    // Export
+    ExportService.export(currentDocument.content, metadata);
+    onClose();
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-content" onClick={e => e.stopPropagation()}>
+        <h2>Export Document</h2>
+
+        <div className="form-group">
+          <label>Format</label>
+          <select
+            value={metadata.format}
+            onChange={e => setMetadata({
+              ...metadata,
+              format: e.target.value as 'MLA' | 'Chicago'
+            })}
+          >
+            <option value="MLA">MLA</option>
+            <option value="Chicago">Chicago</option>
+          </select>
+        </div>
+
+        <div className="form-group">
+          <label>Title *</label>
+          <input
+            type="text"
+            value={metadata.title}
+            onChange={e => setMetadata({ ...metadata, title: e.target.value })}
+            required
+          />
+        </div>
+
+        <div className="form-group">
+          <label>Author Name *</label>
+          <input
+            type="text"
+            value={metadata.authorName}
+            onChange={e => setMetadata({ ...metadata, authorName: e.target.value })}
+            required
+          />
+        </div>
+
+        <div className="form-group">
+          <label>Professor/Instructor Name</label>
+          <input
+            type="text"
+            value={metadata.professorName}
+            onChange={e => setMetadata({ ...metadata, professorName: e.target.value })}
+          />
+        </div>
+
+        <div className="form-group">
+          <label>Course Name/Number</label>
+          <input
+            type="text"
+            value={metadata.courseName}
+            onChange={e => setMetadata({ ...metadata, courseName: e.target.value })}
+          />
+        </div>
+
+        <div className="form-group">
+          <label>Date</label>
+          <input
+            type="text"
+            value={metadata.date}
+            onChange={e => setMetadata({ ...metadata, date: e.target.value })}
+          />
+        </div>
+
+        <div className="modal-actions">
+          <button onClick={onClose}>Cancel</button>
+          <button onClick={handleExport} className="primary">Export PDF</button>
+        </div>
+      </div>
+    </div>
+  );
+};
+```
+
+---
+
+## Phase 8: Main App Integration
+
+### 1. Create Main App Component (src/App.tsx)
+```typescript
+import React, { useState, useEffect } from 'react';
+import { DocumentList } from './components/DocumentList';
+import { Editor } from './components/Editor';
+import { StatusBar } from './components/StatusBar';
+import { ExportModal } from './components/ExportModal';
+import { useStore } from './store/useStore';
+import { useAutoSave } from './hooks/useAutoSave';
+import { FileSystemService } from './services/fileSystem';
+import './App.css';
+
+function App() {
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const currentProject = useStore(state => state.currentProject);
+  const setCurrentProject = useStore(state => state.setCurrentProject);
+
+  // Initialize auto-save
+  useAutoSave(1000);
+
+  const handleOpenProject = async () => {
+    try {
+      // Request directory access
+      const projectName = prompt('Enter project name:');
+      if (!projectName) return;
+
+      const rootHandle = await window.showDirectoryPicker({
+        mode: 'readwrite',
+        startIn: 'downloads'
+      });
+
+      // Initialize project structure
+      const projectHandle = await FileSystemService.initializeProjectStructure(
+        rootHandle,
+        projectName
+      );
+
+      // Set current project
+      setCurrentProject({
+        id: crypto.randomUUID(),
+        name: projectName,
+        directoryHandle: projectHandle,
+        documents: [],
+        createdAt: new Date()
+      });
+
+      // Load existing documents
+      const documentNames = await FileSystemService.listDocuments(projectHandle);
+      // TODO: Load documents into store
+
+    } catch (error) {
+      console.error('Failed to open project:', error);
+      alert('Failed to open project. Please grant file system access.');
+    }
+  };
+
+  return (
+    <div className="app">
+      <header className="app-header">
+        <h1>Floc Editor</h1>
+        <div className="header-actions">
+          {!currentProject && (
+            <button onClick={handleOpenProject}>Open/Create Project</button>
+          )}
+          {currentProject && (
+            <>
+              <span className="project-name">{currentProject.name}</span>
+              <button onClick={() => setIsExportModalOpen(true)}>Export</button>
+            </>
+          )}
+        </div>
+      </header>
+
+      {currentProject ? (
+        <div className="app-content">
+          <aside className="sidebar">
+            <DocumentList />
+          </aside>
+
+          <main className="main-content">
+            <StatusBar />
+            <Editor />
+          </main>
+        </div>
+      ) : (
+        <div className="welcome-screen">
+          <h2>Welcome to Floc Editor</h2>
+          <p>Open or create a project to get started</p>
+          <button onClick={handleOpenProject}>Open/Create Project</button>
+        </div>
+      )}
+
+      <ExportModal
+        isOpen={isExportModalOpen}
+        onClose={() => setIsExportModalOpen(false)}
+      />
+    </div>
+  );
+}
+
+export default App;
+```
+
+---
+
+## Phase 9: Styling
+
+### 1. Create Main Styles (src/App.css)
+```css
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+  color: #333;
+}
+
+.app {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-header {
+  background: #2c3e50;
+  color: white;
+  padding: 1rem 2rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.app-header h1 {
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.header-actions {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+
+.project-name {
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+
+.app-content {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+}
+
+.sidebar {
+  width: 250px;
+  background: #f5f5f5;
+  border-right: 1px solid #ddd;
+  overflow-y: auto;
+}
+
+.main-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Document List */
+.document-list {
+  padding: 1rem;
+}
+
+.document-list-header {
+  margin-bottom: 1rem;
+}
+
+.document-list-header h2 {
+  font-size: 1.1rem;
+  margin-bottom: 0.5rem;
+}
+
+.document-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.document-items {
+  list-style: none;
+}
+
+.document-items li {
+  padding: 0.5rem;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: background 0.2s;
+}
+
+.document-items li:hover {
+  background: #e0e0e0;
+}
+
+.document-items li.active {
+  background: #3498db;
+  color: white;
+}
+
+/* Status Bar */
+.status-bar {
+  background: #ecf0f1;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid #ddd;
+  font-size: 0.9rem;
+}
+
+.status-text {
+  font-weight: 500;
+}
+
+.status-saving {
+  color: #f39c12;
+}
+
+.status-saved {
+  color: #27ae60;
+}
+
+.status-error {
+  color: #e74c3c;
+}
+
+/* Editor */
+.editor-container {
+  flex: 1;
+  overflow: auto;
+  padding: 1rem;
+}
+
+.cm-editor {
+  height: 100%;
+  font-family: 'Monaco', 'Menlo', 'Courier New', monospace;
+  font-size: 14px;
+}
+
+/* Page Break Visualization */
+.page-break-line {
+  border-bottom: 2px dashed #999;
+  margin: 1rem 0;
+}
+
+/* Welcome Screen */
+.welcome-screen {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 1rem;
+}
+
+/* Modal */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0,0,0,0.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+}
+
+.modal-content {
+  background: white;
+  padding: 2rem;
+  border-radius: 8px;
+  width: 90%;
+  max-width: 500px;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+.modal-content h2 {
+  margin-bottom: 1.5rem;
+}
+
+.form-group {
+  margin-bottom: 1rem;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-weight: 500;
+}
+
+.form-group input,
+.form-group select {
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 1rem;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+/* Buttons */
+button {
+  padding: 0.5rem 1rem;
+  border: none;
+  border-radius: 4px;
+  background: #3498db;
+  color: white;
+  cursor: pointer;
+  font-size: 1rem;
+  transition: background 0.2s;
+}
+
+button:hover {
+  background: #2980b9;
+}
+
+button.primary {
+  background: #27ae60;
+}
+
+button.primary:hover {
+  background: #229954;
+}
+
+.upload-button {
+  padding: 0.5rem 1rem;
+  border-radius: 4px;
+  background: #3498db;
+  color: white;
+  cursor: pointer;
+  display: inline-block;
+}
+```
+
+---
+
+## Phase 10: Testing & Refinement
+
+### 1. Testing Checklist
+- [ ] Create new project with proper directory structure
+- [ ] Upload .docx file and verify text extraction
+- [ ] Upload .pdf file and verify text extraction
+- [ ] Create new blank document
+- [ ] Edit document and verify auto-save works
+- [ ] Verify save status indicator updates correctly
+- [ ] Check version snapshots are created
+- [ ] Export to MLA format and verify formatting
+- [ ] Export to Chicago format and verify formatting
+- [ ] Test keyboard shortcuts (Ctrl/Cmd+S)
+- [ ] Test switching between documents
+- [ ] Verify line numbers display
+- [ ] Test page break visualization
+
+### 2. Browser Compatibility Notes
+- File System Access API requires Chrome/Edge 86+, Safari 15.2+
+- Provide fallback for unsupported browsers
+- Add feature detection and user-friendly error messages
+
+### 3. Performance Optimizations
+- Implement lazy loading for document list
+- Use React.memo for expensive components
+- Debounce editor updates
+- Limit version history to recent 50 versions
+
+---
+
+## Phase 11: Additional Features (Optional)
+
+### 1. Version History Panel
+Create a panel showing all saved versions with ability to:
+- View version content
+- Restore to previous version
+- Compare versions (diff view)
+
+### 2. Search & Replace
+Add search functionality to editor:
+- Find text in current document
+- Replace functionality
+- Regex support
+
+### 3. Word Count
+Add word/character count to status bar
+
+### 4. Keyboard Shortcuts
+Implement additional shortcuts:
+- Ctrl/Cmd+B: Bold (if rich text support added)
+- Ctrl/Cmd+F: Find
+- Ctrl/Cmd+E: Export
+
+---
+
+## Deployment Considerations
+
+### 1. Electron Wrapper (Optional)
+For better file system access, wrap in Electron:
+```bash
+npm install -D electron electron-builder
+```
+
+### 2. Web Deployment
+Deploy to Vercel/Netlify with note about browser requirements:
+```bash
+npm run build
+# Deploy dist/ folder
+```
+
+### 3. PWA Support
+Add service worker for offline capabilities:
+- Cache editor assets
+- Queue saves when offline
+- Sync when online
+
+---
+
+## Common Issues & Solutions
+
+### Issue: File System Access Denied
+**Solution**: Ensure user grants permission, provide clear instructions
+
+### Issue: Large PDF Conversion Slow
+**Solution**: Show loading indicator, consider web worker for processing
+
+### Issue: Auto-Save Too Frequent
+**Solution**: Increase debounce delay, batch version snapshots
+
+### Issue: PDF Export Formatting Issues
+**Solution**: Use jsPDF autoTable plugin for better text wrapping
+
+---
+
+## Resources
+
+- [File System Access API](https://developer.mozilla.org/en-US/docs/Web/API/File_System_Access_API)
+- [CodeMirror 6 Documentation](https://codemirror.net/docs/)
+- [jsPDF Documentation](https://github.com/parallax/jsPDF)
+- [Mammoth.js](https://github.com/mwilliamson/mammoth.js)
+- [MLA Format Guide](https://www.mla.org/MLA-Style)
+- [Chicago Style Guide](https://www.chicagomanualofstyle.org/)
