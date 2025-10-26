@@ -6,7 +6,7 @@ const isDev = process.env.NODE_ENV === 'development';
 
 let mainWindow: BrowserWindow | null = null;
 
-function createWindow() {
+async function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
@@ -20,7 +20,20 @@ function createWindow() {
   });
 
   if (isDev) {
-    mainWindow.loadURL('http://localhost:5173');
+    // Try different ports in case the first one is taken
+    const ports = [5173, 5174, 5175, 5176];
+    for (const port of ports) {
+      try {
+        const response = await fetch(`http://localhost:${port}`);
+        if (response.ok) {
+          mainWindow.loadURL(`http://localhost:${port}`);
+          break;
+        }
+      } catch (e) {
+        // Try next port
+        continue;
+      }
+    }
     mainWindow.webContents.openDevTools();
   } else {
     mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));

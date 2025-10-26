@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { EditorState, Transaction, Plugin } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { Schema } from 'prosemirror-model';
@@ -33,7 +33,8 @@ interface EditorViewComponentProps {
 const EditorViewComponent: React.FC<EditorViewComponentProps> = ({ onContentChange }) => {
   const editorRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
-  const { editorState, setEditorState, updateDocumentContent, setCommandMenuOpen } = useStore();
+  const { editorState, setEditorState, updateDocumentContent, setCommandMenuOpen, pendingEdit, acceptEdit, rejectEdit, currentDocument } = useStore();
+  const [showingSuggestion, setShowingSuggestion] = useState(false);
 
   useEffect(() => {
     if (!editorRef.current) return;
@@ -77,9 +78,53 @@ const EditorViewComponent: React.FC<EditorViewComponentProps> = ({ onContentChan
     }
   }, [editorState]);
 
+  // Show pending edit in editor
+  useEffect(() => {
+    if (pendingEdit && viewRef.current) {
+      setShowingSuggestion(true);
+    } else {
+      setShowingSuggestion(false);
+    }
+  }, [pendingEdit]);
+
+  const displayContent = showingSuggestion && pendingEdit 
+    ? pendingEdit.suggestedContent 
+    : (currentDocument?.content || '');
+
   return (
-    <div className="editor-container h-full overflow-auto bg-white dark:bg-gray-900">
-      <div ref={editorRef} className="prose-editor" />
+    <div className="editor-container h-full overflow-auto bg-gray-900 relative">
+      {pendingEdit && (
+        <div className="absolute top-4 right-4 z-10 bg-yellow-600 border-2 border-yellow-400 rounded-lg p-3 shadow-lg max-w-md">
+          <div className="text-sm font-medium mb-2 text-gray-900">AI Output Ready</div>
+          <div className="text-xs mb-3 text-gray-900">Review the AI output below</div>
+          <div className="flex gap-2">
+            <button
+              onClick={acceptEdit}
+              className="flex-1 px-3 py-2 bg-green-600 text-white rounded text-sm hover:bg-green-700 transition-colors"
+            >
+              ✓ Accept
+            </button>
+            <button
+              onClick={rejectEdit}
+              className="flex-1 px-3 py-2 bg-gray-600 text-white rounded text-sm hover:bg-gray-700 transition-colors"
+            >
+              ✗ Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+      
+      {displayContent ? (
+        <div className="p-8 text-gray-100 font-sans text-lg leading-relaxed whitespace-pre-wrap">
+          {displayContent}
+        </div>
+      ) : (
+        <div className="flex items-center justify-center h-full">
+          <p className="text-gray-500 text-lg">Click 'New' to create a document or start typing</p>
+        </div>
+      )}
+      
+      <div ref={editorRef} className="prose-editor hidden" />
     </div>
   );
 };

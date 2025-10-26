@@ -1,12 +1,20 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { PaperPlaneIcon, TrashIcon } from '@radix-ui/react-icons';
 import useStore from '@/store/useStore';
-import { sendChatMessage } from '@/services/aiService';
+import { sendChatMessage, suggestEdit } from '@/services/aiService';
 
 const ChatPanel: React.FC = () => {
   const [input, setInput] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const { messages, addMessage, clearMessages, isLoadingResponse, setLoadingResponse } = useStore();
+  const { 
+    messages, 
+    addMessage, 
+    clearMessages, 
+    isLoadingResponse, 
+    setLoadingResponse, 
+    currentDocument,
+    setPendingEdit 
+  } = useStore();
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -29,8 +37,27 @@ const ChatPanel: React.FC = () => {
     // Get AI response
     setLoadingResponse(true);
     try {
-      const response = await sendChatMessage(userMessage, messages);
-      addMessage({ role: 'assistant', content: response });
+      // Always generate AI output and send to canvas
+      if (currentDocument && currentDocument.content) {
+        const suggestedContent = await suggestEdit(userMessage, currentDocument.content);
+        
+        // Set as pending edit (this will trigger the canvas to show it)
+        setPendingEdit({
+          originalContent: currentDocument.content,
+          suggestedContent: suggestedContent,
+          messageId: crypto.randomUUID()
+        });
+        
+        // Confirm in chat
+        addMessage({ 
+          role: 'assistant', 
+          content: `I've generated output. Review it in the canvas and click Accept or Reject.`
+        });
+      } else {
+        // No document - just regular chat
+        const response = await sendChatMessage(userMessage, messages);
+        addMessage({ role: 'assistant', content: response });
+      }
     } catch (error) {
       addMessage({
         role: 'assistant',
@@ -73,10 +100,10 @@ const ChatPanel: React.FC = () => {
               className={`max-w-[80%] rounded-lg px-4 py-2 ${
                 message.role === 'user'
                   ? 'bg-primary text-primary-foreground'
-                  : 'bg-muted text-foreground'
+                  : 'bg-muted text-gray-100'
               }`}
             >
-              <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+              <p className="text-sm whitespace-pre-wrap text-gray-100">{message.content}</p>
             </div>
           </div>
         ))}

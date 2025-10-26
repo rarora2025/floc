@@ -6,6 +6,8 @@ export interface Message {
   role: 'user' | 'assistant';
   content: string;
   timestamp: number;
+  isEditSuggestion?: boolean;
+  suggestedContent?: string;
 }
 
 export interface ResearchSource {
@@ -46,6 +48,13 @@ interface AppState {
   messages: Message[];
   isLoadingResponse: boolean;
 
+  // AI edit state
+  pendingEdit: {
+    originalContent: string;
+    suggestedContent: string;
+    messageId: string;
+  } | null;
+
   // Research state
   researchSources: ResearchSource[];
   isSearching: boolean;
@@ -69,6 +78,11 @@ interface AppState {
   clearMessages: () => void;
   setLoadingResponse: (loading: boolean) => void;
 
+  // Actions - AI Edits
+  setPendingEdit: (edit: { originalContent: string; suggestedContent: string; messageId: string } | null) => void;
+  acceptEdit: () => void;
+  rejectEdit: () => void;
+
   // Actions - Research
   addResearchSource: (source: ResearchSource) => void;
   removeResearchSource: (id: string) => void;
@@ -84,12 +98,13 @@ interface AppState {
   updateSettings: (settings: Partial<AppSettings>) => void;
 }
 
-const useStore = create<AppState>((set) => ({
+const useStore = create<AppState>((set, get) => ({
   // Initial state
   currentDocument: null,
   editorState: null,
   messages: [],
   isLoadingResponse: false,
+  pendingEdit: null,
   researchSources: [],
   isSearching: false,
   sidebarOpen: true,
@@ -137,6 +152,21 @@ const useStore = create<AppState>((set) => ({
   clearMessages: () => set({ messages: [] }),
 
   setLoadingResponse: (loading) => set({ isLoadingResponse: loading }),
+
+  // AI Edit actions
+  setPendingEdit: (edit) => set({ pendingEdit: edit }),
+
+  acceptEdit: () => {
+    const state = get();
+    if (state.pendingEdit) {
+      state.updateDocumentContent(state.pendingEdit.suggestedContent);
+      set({ pendingEdit: null });
+    }
+  },
+
+  rejectEdit: () => {
+    set({ pendingEdit: null });
+  },
 
   // Research actions
   addResearchSource: (source) =>

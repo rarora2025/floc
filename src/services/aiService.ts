@@ -47,6 +47,41 @@ export async function sendChatMessage(
   return response.choices[0]?.message?.content || 'No response generated.';
 }
 
+export async function suggestEdit(
+  userRequest: string,
+  documentContent: string
+): Promise<string> {
+  if (!openaiClient) {
+    throw new Error('OpenAI client not initialized. Please add your API key in settings.');
+  }
+
+  const response = await openaiClient.chat.completions.create({
+    model: 'gpt-4',
+    messages: [
+      {
+        role: 'system',
+        content: `You are an AI writing assistant. The user will make requests about their writing. Respond by providing ONLY the complete updated/improved text based on their request. 
+        
+Examples:
+- If they ask "improve this" → provide the improved full text
+- If they ask "continue writing" → provide the continuation of the text
+- If they ask "make it shorter" → provide the shorter version
+- If they ask a question or request a change → provide the updated text
+
+IMPORTANT: Return ONLY the complete text output, no explanations, no markdown, no comments. Just the pure text content.`,
+      },
+      {
+        role: 'user',
+        content: `Current document:\n\n${documentContent}\n\nUser's request: ${userRequest}\n\nProvide the complete updated text (no explanations or markdown):`,
+      },
+    ],
+    temperature: 0.7,
+    max_tokens: 2000,
+  });
+
+  return response.choices[0]?.message?.content || documentContent;
+}
+
 export async function generateText(prompt: string, context?: string): Promise<string> {
   if (!openaiClient) {
     throw new Error('OpenAI client not initialized. Please add your API key in settings.');
