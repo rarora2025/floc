@@ -95,10 +95,10 @@ export class FileSystemService {
     projectHandle: FileSystemDirectoryHandle,
     documentName: string,
     content: string,
-    versionNumber: number
+    versionTimestamp: string
   ): Promise<void> {
     const versionsDir = await projectHandle.getDirectoryHandle('versions');
-    const fileName = `${documentName.replace('.txt', '')}_v${versionNumber}.txt`;
+    const fileName = `${documentName.replace('.txt', '')}_v${versionTimestamp}.txt`;
     const fileHandle = await versionsDir.getFileHandle(fileName, { create: true });
     const writable = await fileHandle.createWritable();
     await writable.write(content);
