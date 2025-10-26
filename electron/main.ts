@@ -1,22 +1,26 @@
 import { app, BrowserWindow, ipcMain, dialog } from 'electron';
 import path from 'path';
-import fs from 'fs/promises';
+import { fileURLToPath } from 'url';
+import { FileSystemService } from './services/fileSystem.js';
+import { FileImportService } from './services/fileImport.js';
 
-const isDev = process.env.NODE_ENV === 'development';
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 let mainWindow: BrowserWindow | null = null;
 
+const isDev = process.env.NODE_ENV === 'development';
+
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 1400,
-    height: 900,
+    width: 1200,
+    height: 800,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
-      nodeIntegration: false,
       contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
     },
-    titleBarStyle: 'hiddenInset',
-    backgroundColor: '#1a1a1a',
   });
 
   if (isDev) {
@@ -31,7 +35,15 @@ function createWindow() {
   });
 }
 
-app.whenReady().then(createWindow);
+app.whenReady().then(() => {
+  createWindow();
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow();
+    }
+  });
+});
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
@@ -39,82 +51,54 @@ app.on('window-all-closed', () => {
   }
 });
 
-app.on('activate', () => {
-  if (mainWindow === null) {
-    createWindow();
-  }
+// IPC Handlers
+
+// Project Management
+ipcMain.handle('project:create', async (_event, name: string, location: string) => {
+  return await FileSystemService.createProject(name, location);
 });
 
-// IPC Handlers for file operations
-ipcMain.handle('dialog:openFile', async () => {
-  const result = await dialog.showOpenDialog(mainWindow!, {
-    properties: ['openFile'],
-    filters: [
-      { name: 'Markdown', extensions: ['md', 'markdown'] },
-      { name: 'Text', extensions: ['txt'] },
-      { name: 'All Files', extensions: ['*'] },
-    ],
-  });
-
-  if (result.canceled || result.filePaths.length === 0) {
-    return null;
-  }
-
-  const filePath = result.filePaths[0];
-  const content = await fs.readFile(filePath, 'utf-8');
-
-  return {
-    path: filePath,
-    content,
-    name: path.basename(filePath),
-  };
+ipcMain.handle('project:open', async (_event, projectPath: string) => {
+  return await FileSystemService.loadProject(projectPath);
 });
 
-ipcMain.handle('dialog:saveFile', async (_, content: string, currentPath?: string) => {
-  let filePath = currentPath;
-
-  if (!filePath) {
-    const result = await dialog.showSaveDialog(mainWindow!, {
-      filters: [
-        { name: 'Markdown', extensions: ['md'] },
-        { name: 'Text', extensions: ['txt'] },
-      ],
-      defaultPath: 'untitled.md',
-    });
-
-    if (result.canceled || !result.filePath) {
-      return null;
-    }
-
-    filePath = result.filePath;
-  }
-
-  await fs.writeFile(filePath, content, 'utf-8');
-
-  return {
-    path: filePath,
-    name: path.basename(filePath),
-  };
+// Document Management
+ipcMain.handle('document:create', async (_event, projectPath: string, name: string) => {
+  return await FileSystemService.createDocument(projectPath, name);
 });
 
-ipcMain.handle('file:read', async (_, filePath: string) => {
-  try {
-    const content = await fs.readFile(filePath, 'utf-8');
-    return { success: true, content };
-  } catch (error) {
-    return { success: false, error: (error as Error).message };
-  }
+ipcMain.handle('document:delete', async (_event, projectPath: string, documentId: string) => {
+  return await FileSystemService.deleteDocument(projectPath, documentId);
 });
 
-ipcMain.handle('file:write', async (_, filePath: string, content: string) => {
-  try {
-    await fs.writeFile(filePath, content, 'utf-8');
-    return { success: true };
-  } catch (error) {
-    return { success: false, error: (error as Error).message };
-  }
+ipcMain.handle('document:rename', async (_event, projectPath: string, documentId: string, newName: string) => {
+  return await FileSystemService.renameDocument(projectPath, documentId, newName);
 });
 
-ipcMain.handle('app:getPath', async (_, name: string) => {
-  return app.getPath(name as any);
+ipcMain.handle('document:load', async (_event, projectPath: string, documentId: string) => {
+  return await FileSystemService.loadDocument(projectPath, documentId);
+});
+
+ipcMain.handle('document:save', async (_event, projectPath: string, documentId: string, content: string) => {
+  return await FileSystemService.saveDocument(projectPath, documentId, content);
+});
+
+// File Import
+ipcMain.handle('file:import', async (_event, projectPath: string, filePath: string) => {
+  return await FileImportService.importFile(projectPath, filePath);
+});
+
+// File Dialogs
+ipcMain.handle('dialog:openFile', async (_event, options: any) => {
+  if (!mainWindow) {
+    return { canceled: true, filePaths: [] };
+  }
+  return await dialog.showOpenDialog(mainWindow, options);
+});
+
+ipcMain.handle('dialog:saveFile', async (_event, options: any) => {
+  if (!mainWindow) {
+    return { canceled: true };
+  }
+  return await dialog.showSaveDialog(mainWindow, options);
 });

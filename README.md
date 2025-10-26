@@ -1,90 +1,103 @@
-# Floc - AI-Powered Writing Editor
+# Floc - Academic Text Editor
 
-An intelligent writing environment inspired by Cursor, built specifically for writers and researchers. Floc combines a powerful text editor with AI assistance, scholarly research capabilities, and version control.
+A cross-platform desktop application for academic writing with support for MLA and Chicago formatting.
 
-## Features
-
-### MVP Features (Implemented)
-- ✅ **ProseMirror Editor** - Rich text editing with markdown support
-- ✅ **AI Chat Assistant** - Context-aware AI that understands your document
-- ✅ **RAG System** - Document indexing with semantic search
-- ✅ **Research Integration** - Search scholarly articles via Semantic Scholar API
-- ✅ **Command Menu** (Cmd+K) - Quick access to AI writing commands
-- ✅ **Version Control** - Git-based document versioning
-- ✅ **Diff Visualization** - See what changed in your text
-- ✅ **File Operations** - Open, save, and manage markdown documents
-
-### Coming Soon
-- 🔜 Fine-tuning on your writing style
-- 🔜 Advanced citation management
-- 🔜 Collaborative editing
-- 🔜 Cloud sync
-
-## Tech Stack
-
-- **Frontend**: React + TypeScript
-- **Editor**: ProseMirror
-- **Desktop**: Electron
-- **Styling**: Tailwind CSS + Radix UI
-- **State**: Zustand
-- **AI**: OpenAI API (GPT-4)
-- **Research**: Semantic Scholar API
-- **Version Control**: simple-git
-
-## Getting Started
+## Development Setup
 
 ### Prerequisites
-
-- Node.js 18+ and npm
-- OpenAI API key (get one at https://platform.openai.com)
+- Node.js (v18 or higher)
+- npm
 
 ### Installation
 
-1. Install dependencies:
 ```bash
 npm install
 ```
 
-2. Start the development server:
+### Development
+
+Run the application in development mode:
+
 ```bash
 npm run electron:dev
 ```
 
-3. Enter your OpenAI API key when prompted in the app
+This will start the Vite dev server and launch the Electron application.
 
-### Building for Production
+### Building
+
+Build the application for production:
+
+```bash
+npm run build
+```
+
+Package the application for distribution:
 
 ```bash
 npm run electron:build
 ```
 
-## Usage
+## Project Structure
 
-### Keyboard Shortcuts
+```
+floc/
+├── electron/              # Electron main process
+│   ├── main.ts           # Main process entry point
+│   ├── preload.ts        # Preload script (IPC bridge)
+│   ├── build.js          # Build script for Electron
+│   └── services/         # Backend services
+│       ├── fileSystem.ts # File system operations
+│       └── fileImport.ts # DOCX and PDF import
+├── src/                  # React renderer process
+│   ├── components/       # React components
+│   ├── services/         # Frontend services
+│   ├── store/           # Zustand state management
+│   ├── types/           # TypeScript type definitions
+│   └── utils/           # Utility functions
+└── knowledge_base/      # Project documentation
+```
 
-- `Cmd/Ctrl+K` - Open command menu
-- `Cmd/Ctrl+S` - Save document
-- `Cmd/Ctrl+O` - Open document
-- `Cmd/Ctrl+N` - New document
-- `Cmd/Ctrl+Z` - Undo
-- `Cmd/Ctrl+Y` - Redo
+## Implemented Features (Phase 0 & 1)
 
-### AI Commands (via Cmd+K)
+### Phase 0: Foundation
+- ✅ Vite + React + TypeScript + Electron setup
+- ✅ Cross-platform build configuration (macOS, Windows, Linux)
+- ✅ ESLint and Prettier configuration
+- ✅ Electron security best practices (context isolation, sandboxing)
+- ✅ Secure IPC communication layer
+- ✅ Zustand state management
+- ✅ TypeScript interfaces for core data models
 
-- **Continue writing...** - AI continues your text
-- **Improve this** - Enhance clarity and style
-- **Make it shorter** - Condense the text
-- **Make it longer** - Expand with more detail
-- **Make it more academic** - Formal academic tone
-- **Make it more casual** - Conversational tone
+### Phase 1: Project & File Management
+- ✅ Project creation with directory structure
+- ✅ Git-based version control initialization
+- ✅ Document creation, deletion, and renaming
+- ✅ Document file management (UTF-8 text files)
+- ✅ DOCX import (using mammoth)
+- ✅ PDF import (using pdf-parse)
+- ✅ Project loading and metadata management
+- ✅ Automatic git commits for version history
 
-### Research Panel
+## Technology Stack
 
-1. Search scholarly articles via Semantic Scholar
-2. Add sources to your library
-3. Toggle "Add to knowledge base" for RAG integration
-4. AI references these sources in responses
+- **Frontend**: React 19, TypeScript, Zustand
+- **Backend**: Electron 38, Node.js
+- **Build Tools**: Vite, esbuild
+- **File Import**: mammoth (DOCX), pdf-parse (PDF)
+- **Version Control**: simple-git
+
+## Next Steps
+
+See [knowledge_base/steps.md](knowledge_base/steps.md) for the complete implementation plan.
+
+Upcoming phases:
+- Phase 2: Core Text Editor (CodeMirror 6 integration)
+- Phase 3: Auto-Save & Status System
+- Phase 4: Version History UI
+- Phase 5: MLA Export
+- Phase 6: Chicago Export
 
 ## License
 
-MIT
+ISC

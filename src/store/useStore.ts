@@ -1,175 +1,57 @@
 import { create } from 'zustand';
-import { EditorState } from 'prosemirror-state';
-
-export interface Message {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-  timestamp: number;
-}
-
-export interface ResearchSource {
-  id: string;
-  title: string;
-  authors: string[];
-  year: number;
-  abstract: string;
-  url?: string;
-  paperId?: string;
-  citationCount?: number;
-  addedToRAG: boolean;
-}
-
-export interface Document {
-  path?: string;
-  name: string;
-  content: string;
-  lastModified: number;
-  isDirty: boolean;
-}
-
-export interface AppSettings {
-  openaiApiKey?: string;
-  anthropicApiKey?: string;
-  defaultModel: 'gpt-4' | 'gpt-3.5-turbo' | 'claude-3-sonnet' | 'claude-3-opus';
-  theme: 'light' | 'dark';
-  autoSave: boolean;
-  autoSaveInterval: number; // seconds
-}
+import { Project, Document } from '../types';
 
 interface AppState {
-  // Document state
+  // Current project
+  currentProject: Project | null;
+  setCurrentProject: (project: Project | null) => void;
+
+  // Current document
   currentDocument: Document | null;
-  editorState: EditorState | null;
+  setCurrentDocument: (document: Document | null) => void;
 
-  // Chat state
-  messages: Message[];
-  isLoadingResponse: boolean;
+  // Document content
+  documentContent: string;
+  setDocumentContent: (content: string) => void;
 
-  // Research state
-  researchSources: ResearchSource[];
-  isSearching: boolean;
+  // Save status
+  saveStatus: 'saved' | 'saving' | 'error';
+  setSaveStatus: (status: 'saved' | 'saving' | 'error') => void;
 
   // UI state
-  sidebarOpen: boolean;
-  activePanel: 'chat' | 'research' | null;
-  commandMenuOpen: boolean;
-
-  // Settings
-  settings: AppSettings;
-
-  // Actions - Document
-  setCurrentDocument: (doc: Document | null) => void;
-  setEditorState: (state: EditorState | null) => void;
-  updateDocumentContent: (content: string) => void;
-  markDocumentDirty: (dirty: boolean) => void;
-
-  // Actions - Chat
-  addMessage: (message: Omit<Message, 'id' | 'timestamp'>) => void;
-  clearMessages: () => void;
-  setLoadingResponse: (loading: boolean) => void;
-
-  // Actions - Research
-  addResearchSource: (source: ResearchSource) => void;
-  removeResearchSource: (id: string) => void;
-  toggleSourceRAG: (id: string) => void;
-  setSearching: (searching: boolean) => void;
-
-  // Actions - UI
+  sidebarCollapsed: boolean;
   toggleSidebar: () => void;
-  setActivePanel: (panel: 'chat' | 'research' | null) => void;
-  setCommandMenuOpen: (open: boolean) => void;
 
-  // Actions - Settings
-  updateSettings: (settings: Partial<AppSettings>) => void;
+  // Recent projects
+  recentProjects: string[];
+  addRecentProject: (path: string) => void;
 }
 
-const useStore = create<AppState>((set) => ({
-  // Initial state
+export const useStore = create<AppState>((set) => ({
+  // Current project
+  currentProject: null,
+  setCurrentProject: (project) => set({ currentProject: project }),
+
+  // Current document
   currentDocument: null,
-  editorState: null,
-  messages: [],
-  isLoadingResponse: false,
-  researchSources: [],
-  isSearching: false,
-  sidebarOpen: true,
-  activePanel: null,
-  commandMenuOpen: false,
-  settings: {
-    defaultModel: 'gpt-4',
-    theme: 'dark',
-    autoSave: true,
-    autoSaveInterval: 30,
-  },
+  setCurrentDocument: (document) => set({ currentDocument: document }),
 
-  // Document actions
-  setCurrentDocument: (doc) => set({ currentDocument: doc }),
+  // Document content
+  documentContent: '',
+  setDocumentContent: (content) => set({ documentContent: content }),
 
-  setEditorState: (state) => set({ editorState: state }),
+  // Save status
+  saveStatus: 'saved',
+  setSaveStatus: (status) => set({ saveStatus: status }),
 
-  updateDocumentContent: (content) =>
+  // UI state
+  sidebarCollapsed: false,
+  toggleSidebar: () => set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
+
+  // Recent projects
+  recentProjects: [],
+  addRecentProject: (path) =>
     set((state) => ({
-      currentDocument: state.currentDocument
-        ? { ...state.currentDocument, content, isDirty: true }
-        : null,
-    })),
-
-  markDocumentDirty: (dirty) =>
-    set((state) => ({
-      currentDocument: state.currentDocument
-        ? { ...state.currentDocument, isDirty: dirty }
-        : null,
-    })),
-
-  // Chat actions
-  addMessage: (message) =>
-    set((state) => ({
-      messages: [
-        ...state.messages,
-        {
-          ...message,
-          id: crypto.randomUUID(),
-          timestamp: Date.now(),
-        },
-      ],
-    })),
-
-  clearMessages: () => set({ messages: [] }),
-
-  setLoadingResponse: (loading) => set({ isLoadingResponse: loading }),
-
-  // Research actions
-  addResearchSource: (source) =>
-    set((state) => ({
-      researchSources: [...state.researchSources, source],
-    })),
-
-  removeResearchSource: (id) =>
-    set((state) => ({
-      researchSources: state.researchSources.filter((s) => s.id !== id),
-    })),
-
-  toggleSourceRAG: (id) =>
-    set((state) => ({
-      researchSources: state.researchSources.map((s) =>
-        s.id === id ? { ...s, addedToRAG: !s.addedToRAG } : s
-      ),
-    })),
-
-  setSearching: (searching) => set({ isSearching: searching }),
-
-  // UI actions
-  toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
-
-  setActivePanel: (panel) => set({ activePanel: panel }),
-
-  setCommandMenuOpen: (open) => set({ commandMenuOpen: open }),
-
-  // Settings actions
-  updateSettings: (newSettings) =>
-    set((state) => ({
-      settings: { ...state.settings, ...newSettings },
+      recentProjects: [path, ...state.recentProjects.filter((p) => p !== path)].slice(0, 10),
     })),
 }));
-
-export default useStore;
