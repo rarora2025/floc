@@ -8,7 +8,7 @@ export const useAutoSave = (debounceMs: number = 1000) => {
   const setSaveStatus = useStore(state => state.setSaveStatus);
   const addVersion = useStore(state => state.addVersion);
 
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const timeoutRef = useRef<number | null>(null);
   const lastSavedContentRef = useRef<string>('');
 
   useEffect(() => {

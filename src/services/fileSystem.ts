@@ -2,7 +2,7 @@ export class FileSystemService {
   /**
    * Request access to Downloads directory or let user choose location
    */
-  static async requestProjectDirectory(projectName: string): Promise<FileSystemDirectoryHandle> {
+  static async requestProjectDirectory(): Promise<FileSystemDirectoryHandle> {
     // Request directory picker from user
     const dirHandle = await window.showDirectoryPicker({
       mode: 'readwrite',
@@ -103,5 +103,27 @@ export class FileSystemService {
     const writable = await fileHandle.createWritable();
     await writable.write(content);
     await writable.close();
+  }
+
+  /**
+   * Validate that a directory has the required project structure
+   */
+  static async validateProjectStructure(
+    projectHandle: FileSystemDirectoryHandle
+  ): Promise<boolean> {
+    try {
+      // Check for documents/ directory
+      await projectHandle.getDirectoryHandle('documents');
+
+      // Check for versions/ directory
+      await projectHandle.getDirectoryHandle('versions');
+
+      // Check for metadata.json file
+      await projectHandle.getFileHandle('metadata.json');
+
+      return true;
+    } catch (error) {
+      return false;
+    }
   }
 }
