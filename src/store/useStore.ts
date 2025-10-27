@@ -21,6 +21,14 @@ interface AppState {
   // Versions
   versions: Version[];
   addVersion: (version: Version) => void;
+  loadVersionsForDocument: (documentId: string, versions: Version[]) => void;
+  clearVersions: () => void;
+
+  // Version History UI
+  isVersionHistoryOpen: boolean;
+  setVersionHistoryOpen: (open: boolean) => void;
+  selectedVersionId: string | null;
+  setSelectedVersionId: (versionId: string | null) => void;
 }
 
 export const useStore = create<AppState>((set) => ({
@@ -53,4 +61,16 @@ export const useStore = create<AppState>((set) => ({
   addVersion: (version) => set((state) => ({
     versions: [...state.versions, version]
   })),
+  loadVersionsForDocument: (documentId, versions) => set((state) => ({
+    versions: [
+      ...state.versions.filter(v => v.documentId !== documentId),
+      ...versions
+    ]
+  })),
+  clearVersions: () => set({ versions: [] }),
+
+  isVersionHistoryOpen: false,
+  setVersionHistoryOpen: (open) => set({ isVersionHistoryOpen: open }),
+  selectedVersionId: null,
+  setSelectedVersionId: (versionId) => set({ selectedVersionId: versionId }),
 }));

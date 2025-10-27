@@ -89,20 +89,72 @@ export class FileSystemService {
   }
 
   /**
-   * Save version snapshot
+   * Save version with forward diff (JSON format)
    */
   static async saveVersion(
     projectHandle: FileSystemDirectoryHandle,
     documentName: string,
-    content: string,
-    versionTimestamp: string
+    versionData: {
+      id: string;
+      documentId: string;
+      timestamp: string;
+      type: 'snapshot' | 'diff';
+      content?: string;
+      forwardDiff?: string;
+      baseVersionId?: string;
+      summary?: string;
+      changeCount?: number;
+    }
   ): Promise<void> {
     const versionsDir = await projectHandle.getDirectoryHandle('versions');
-    const fileName = `${documentName.replace('.txt', '')}_v${versionTimestamp}.txt`;
+    const fileName = `${documentName.replace('.txt', '')}_v${versionData.id}.json`;
     const fileHandle = await versionsDir.getFileHandle(fileName, { create: true });
     const writable = await fileHandle.createWritable();
-    await writable.write(content);
+    await writable.write(JSON.stringify(versionData, null, 2));
     await writable.close();
+  }
+
+  /**
+   * Load a specific version from file system
+   */
+  static async loadVersion(
+    projectHandle: FileSystemDirectoryHandle,
+    documentName: string,
+    versionId: string
+  ): Promise<any> {
+    const versionsDir = await projectHandle.getDirectoryHandle('versions');
+    const fileName = `${documentName.replace('.txt', '')}_v${versionId}.json`;
+    const fileHandle = await versionsDir.getFileHandle(fileName);
+    const file = await fileHandle.getFile();
+    const content = await file.text();
+    return JSON.parse(content);
+  }
+
+  /**
+   * List all versions for a specific document
+   */
+  static async listVersions(
+    projectHandle: FileSystemDirectoryHandle,
+    documentName: string
+  ): Promise<any[]> {
+    const versionsDir = await projectHandle.getDirectoryHandle('versions');
+    const versions: any[] = [];
+    const baseName = documentName.replace('.txt', '');
+
+    for await (const entry of versionsDir.values()) {
+      if (entry.kind === 'file' && entry.name.startsWith(`${baseName}_v`)) {
+        try {
+          const fileHandle = await versionsDir.getFileHandle(entry.name);
+          const file = await fileHandle.getFile();
+          const content = await file.text();
+          versions.push(JSON.parse(content));
+        } catch (error) {
+          console.error(`Failed to load version ${entry.name}:`, error);
+        }
+      }
+    }
+
+    return versions;
   }
 
   /**

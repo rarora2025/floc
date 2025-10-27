@@ -99,6 +99,9 @@
   border-bottom: 1px solid #3e3e42;
   font-size: 0.9rem;
   color: #e0e0e0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
 }
 
 .status-text {
@@ -115,6 +118,28 @@
 
 .status-error {
   color: #f48771;
+}
+
+.version-history-button {
+  background: transparent;
+  border: 1px solid #3e3e42;
+  color: #e0e0e0;
+  padding: 0.4rem 0.8rem;
+  font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  transition: all 0.2s;
+}
+
+.version-history-button:hover {
+  background: #3e3e42;
+  border-color: #4e4e52;
+}
+
+.version-history-button svg {
+  width: 14px;
+  height: 14px;
 }
 
 /* Editor */

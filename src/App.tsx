@@ -4,6 +4,7 @@ import { Editor } from './components/Editor';
 import { StatusBar } from './components/StatusBar';
 import { ExportModal } from './components/ExportModal';
 import { CreateProjectModal } from './components/CreateProjectModal';
+import { VersionHistory } from './components/VersionHistory';
 import { useStore } from './store/useStore';
 import { useAutoSave } from './hooks/useAutoSave';
 import { FileSystemService } from './services/fileSystem';
@@ -16,7 +17,7 @@ function App() {
   const setCurrentProject = useStore(state => state.setCurrentProject);
 
   // Initialize auto-save
-  useAutoSave(1000);
+  useAutoSave(10000);
 
   const handleCreateProjectClick = () => {
     setIsCreateProjectModalOpen(true);
@@ -177,6 +178,8 @@ function App() {
         onClose={() => setIsCreateProjectModalOpen(false)}
         onSubmit={handleCreateProject}
       />
+
+      <VersionHistory />
     </div>
   );
 }

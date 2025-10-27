@@ -10,7 +10,9 @@ export const Editor: React.FC = () => {
   const currentDocument = useStore(state => state.currentDocument);
   const updateDocument = useStore(state => state.updateDocument);
   const setSaveStatus = useStore(state => state.setSaveStatus);
+  const lastContentRef = useRef<string>('');
 
+  // Create/destroy editor when document changes
   useEffect(() => {
     if (!editorRef.current || !currentDocument) return;
 
@@ -28,6 +30,7 @@ export const Editor: React.FC = () => {
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
             const newContent = update.state.doc.toString();
+            lastContentRef.current = newContent;
             updateDocument(currentDocument.id, newContent);
             setSaveStatus({ status: 'saving' });
           }
@@ -85,11 +88,31 @@ export const Editor: React.FC = () => {
     });
 
     viewRef.current = view;
+    lastContentRef.current = currentDocument.content;
 
     return () => {
       view.destroy();
     };
   }, [currentDocument?.id]);
+
+  // Update editor content when it changes externally (e.g., from version restore)
+  useEffect(() => {
+    if (!viewRef.current || !currentDocument) return;
+
+    const editorContent = viewRef.current.state.doc.toString();
+
+    // Only update if content is different and didn't come from the editor itself
+    if (currentDocument.content !== editorContent && currentDocument.content !== lastContentRef.current) {
+      viewRef.current.dispatch({
+        changes: {
+          from: 0,
+          to: editorContent.length,
+          insert: currentDocument.content
+        }
+      });
+      lastContentRef.current = currentDocument.content;
+    }
+  }, [currentDocument?.content]);
 
   if (!currentDocument) {
     return (

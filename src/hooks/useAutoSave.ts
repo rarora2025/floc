@@ -1,15 +1,18 @@
 import { useEffect, useRef } from 'react';
 import { useStore } from '../store/useStore';
 import { FileSystemService } from '../services/fileSystem';
+import { VersionService } from '../services/versionService';
 
 export const useAutoSave = (debounceMs: number = 1000) => {
   const currentDocument = useStore(state => state.currentDocument);
   const currentProject = useStore(state => state.currentProject);
+  const versions = useStore(state => state.versions);
   const setSaveStatus = useStore(state => state.setSaveStatus);
   const addVersion = useStore(state => state.addVersion);
 
   const timeoutRef = useRef<number | null>(null);
   const lastSavedContentRef = useRef<string>('');
+  const lastVersionIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!currentDocument || !currentProject?.directoryHandle) return;
@@ -28,38 +31,62 @@ export const useAutoSave = (debounceMs: number = 1000) => {
     // Debounced save
     timeoutRef.current = setTimeout(async () => {
       try {
-        // Save to file system
+        const previousContent = lastSavedContentRef.current;
+        const currentContent = currentDocument.content;
+
+        // Create version (snapshot or diff) only if there was previous content
+        if (previousContent) {
+          // Determine if we should create a snapshot
+          const shouldSnapshot = VersionService.shouldCreateSnapshot(
+            currentDocument.id,
+            versions
+          );
+
+          const version = VersionService.createVersion(
+            currentDocument.id,
+            previousContent,
+            currentContent,
+            shouldSnapshot,
+            lastVersionIdRef.current || undefined
+          );
+
+          // Save version to file system as JSON
+          await FileSystemService.saveVersion(
+            currentProject.directoryHandle!,
+            currentDocument.name,
+            VersionService.toMetadata(version)
+          );
+
+          // Add version to store
+          addVersion(version);
+
+          // Update last version ID reference
+          lastVersionIdRef.current = version.id;
+        } else {
+          // First save - create initial snapshot
+          const version = VersionService.createVersion(
+            currentDocument.id,
+            '',
+            currentContent,
+            true // Always snapshot for first version
+          );
+
+          await FileSystemService.saveVersion(
+            currentProject.directoryHandle!,
+            currentDocument.name,
+            VersionService.toMetadata(version)
+          );
+
+          addVersion(version);
+          lastVersionIdRef.current = version.id;
+        }
+
+        // Save current document to file system
         await FileSystemService.saveDocument(
           currentProject.directoryHandle!,
           currentDocument.name,
-          currentDocument.content
+          currentContent
         );
-
-        // Create version snapshot
-        const now = new Date();
-        const versionTimestamp = [
-          now.getFullYear(),
-          String(now.getMonth() + 1).padStart(2, '0'),
-          String(now.getDate()).padStart(2, '0'),
-          '_',
-          String(now.getHours()).padStart(2, '0'),
-          String(now.getMinutes()).padStart(2, '0'),
-          String(now.getSeconds()).padStart(2, '0')
-        ].join('');
-        await FileSystemService.saveVersion(
-          currentProject.directoryHandle!,
-          currentDocument.name,
-          currentDocument.content,
-          versionTimestamp
-        );
-
-        // Add version to store
-        addVersion({
-          id: crypto.randomUUID(),
-          documentId: currentDocument.id,
-          content: currentDocument.content,
-          timestamp: new Date()
-        });
 
         // Update save status
         setSaveStatus({
@@ -67,7 +94,7 @@ export const useAutoSave = (debounceMs: number = 1000) => {
           lastSaved: new Date()
         });
 
-        lastSavedContentRef.current = currentDocument.content;
+        lastSavedContentRef.current = currentContent;
       } catch (error) {
         console.error('Auto-save failed:', error);
         setSaveStatus({ status: 'error' });
