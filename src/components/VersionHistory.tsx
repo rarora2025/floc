@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useStore } from '../store/useStore';
 import { VersionService } from '../services/versionService';
-import { FileSystemService } from '../services/fileSystem';
+import { SupabaseService } from '../services/supabaseService';
 import { DiffChange } from '../types';
 import { formatDistanceToNow } from 'date-fns';
 
@@ -20,22 +20,15 @@ export const VersionHistory = () => {
   const [diffChanges, setDiffChanges] = useState<DiffChange[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
-  // Load versions from filesystem when component mounts or document changes
+  // Load versions from Supabase when component mounts or document changes
   useEffect(() => {
     const loadVersions = async () => {
-      if (!currentDocument || !currentProject?.directoryHandle) return;
+      if (!currentDocument) return;
 
       setIsLoading(true);
       try {
-        const versionMetadata = await FileSystemService.listVersions(
-          currentProject.directoryHandle,
-          currentDocument.name
-        );
-
-        const loadedVersions = versionMetadata.map(meta =>
-          VersionService.fromMetadata(meta)
-        );
-
+        // Load versions from Supabase
+        const loadedVersions = await SupabaseService.getVersions(currentDocument.id);
         loadVersionsForDocument(currentDocument.id, loadedVersions);
       } catch (error) {
         console.error('Failed to load versions:', error);
@@ -97,7 +90,7 @@ export const VersionHistory = () => {
   }, [selectedVersionId, currentDocument, versions]);
 
   const handleRestore = async () => {
-    if (!currentDocument || !reconstructedContent || !currentProject?.directoryHandle) return;
+    if (!currentDocument || !reconstructedContent) return;
 
     const selectedVersion = versions.find(v => v.id === selectedVersionId);
     if (!selectedVersion) return;
@@ -121,26 +114,16 @@ export const VersionHistory = () => {
       );
 
       try {
-        // Save the restore snapshot to filesystem
-        await FileSystemService.saveVersion(
-          currentProject.directoryHandle,
-          currentDocument.name,
-          VersionService.toMetadata(restoreVersion)
-        );
+        // Save the restore snapshot to Supabase
+        await SupabaseService.addVersionToHistory(currentDocument.id, restoreVersion);
 
         // Add to store
         const addVersion = useStore.getState().addVersion;
         addVersion(restoreVersion);
 
-        // Update the document content (this will trigger editor re-render)
+        // Update the document content in Supabase
+        await SupabaseService.updateDocument(currentDocument.id, reconstructedContent);
         updateDocument(currentDocument.id, reconstructedContent);
-
-        // Save the document file
-        await FileSystemService.saveDocument(
-          currentProject.directoryHandle,
-          currentDocument.name,
-          reconstructedContent
-        );
 
         setIsOpen(false);
         setSelectedVersionId(null);

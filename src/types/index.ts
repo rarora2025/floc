@@ -10,7 +10,6 @@ export interface Document {
 export interface Project {
   id: string;
   name: string;
-  directoryHandle?: FileSystemDirectoryHandle;
   documents: Document[];
   createdAt: Date;
 }

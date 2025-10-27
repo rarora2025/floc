@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useStore } from '../store/useStore';
-import { FileSystemService } from '../services/fileSystem';
+import { SupabaseService } from '../services/supabaseService';
 import { VersionService } from '../services/versionService';
 
 export const useAutoSave = (debounceMs: number = 1000) => {
@@ -15,7 +15,7 @@ export const useAutoSave = (debounceMs: number = 1000) => {
   const lastVersionIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!currentDocument || !currentProject?.directoryHandle) return;
+    if (!currentDocument || !currentProject) return;
 
     // Skip if content hasn't changed
     if (currentDocument.content === lastSavedContentRef.current) return;
@@ -31,62 +31,40 @@ export const useAutoSave = (debounceMs: number = 1000) => {
     // Debounced save
     timeoutRef.current = setTimeout(async () => {
       try {
-        const previousContent = lastSavedContentRef.current;
         const currentContent = currentDocument.content;
+        const previousContent = lastSavedContentRef.current || '';
 
-        // Create version (snapshot or diff) only if there was previous content
-        if (previousContent) {
-          // Determine if we should create a snapshot
-          const shouldSnapshot = VersionService.shouldCreateSnapshot(
-            currentDocument.id,
-            versions
-          );
+        // Save to Supabase
+        await SupabaseService.updateDocument(currentDocument.id, currentContent);
 
-          const version = VersionService.createVersion(
-            currentDocument.id,
-            previousContent,
-            currentContent,
-            shouldSnapshot,
-            lastVersionIdRef.current || undefined
-          );
-
-          // Save version to file system as JSON
-          await FileSystemService.saveVersion(
-            currentProject.directoryHandle!,
-            currentDocument.name,
-            VersionService.toMetadata(version)
-          );
-
-          // Add version to store
-          addVersion(version);
-
-          // Update last version ID reference
-          lastVersionIdRef.current = version.id;
-        } else {
-          // First save - create initial snapshot
-          const version = VersionService.createVersion(
-            currentDocument.id,
-            '',
-            currentContent,
-            true // Always snapshot for first version
-          );
-
-          await FileSystemService.saveVersion(
-            currentProject.directoryHandle!,
-            currentDocument.name,
-            VersionService.toMetadata(version)
-          );
-
-          addVersion(version);
-          lastVersionIdRef.current = version.id;
-        }
-
-        // Save current document to file system
-        await FileSystemService.saveDocument(
-          currentProject.directoryHandle!,
-          currentDocument.name,
-          currentContent
+        // Determine if we should create a snapshot
+        const documentVersions = VersionService.getVersionsForDocument(
+          currentDocument.id,
+          versions
         );
+        const shouldCreateSnapshot = VersionService.shouldCreateSnapshot(
+          currentDocument.id,
+          versions
+        );
+
+        // Get the last version ID for diffs
+        const lastVersion = documentVersions.length > 0 ? documentVersions[0] : undefined;
+
+        // Create version
+        const version = VersionService.createVersion(
+          currentDocument.id,
+          previousContent,
+          currentContent,
+          shouldCreateSnapshot,
+          lastVersion?.id,
+          undefined // No summary for auto-save
+        );
+
+        // Save version to Supabase
+        await SupabaseService.addVersionToHistory(currentDocument.id, version);
+
+        // Add version to store
+        addVersion(version);
 
         // Update save status
         setSaveStatus({
@@ -95,6 +73,7 @@ export const useAutoSave = (debounceMs: number = 1000) => {
         });
 
         lastSavedContentRef.current = currentContent;
+        lastVersionIdRef.current = version.id;
       } catch (error) {
         console.error('Auto-save failed:', error);
         setSaveStatus({ status: 'error' });

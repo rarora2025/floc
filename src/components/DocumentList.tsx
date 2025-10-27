@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useStore } from '../store/useStore';
-import { DocumentService } from '../services/documentService';
+import { FileConverter } from '../utils/fileConverters';
+import { SupabaseService } from '../services/supabaseService';
 import { NewDocumentModal } from './NewDocumentModal';
 import { UploadModal } from './UploadModal';
 
@@ -15,11 +16,24 @@ export const DocumentList: React.FC = () => {
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
 
   const handleFileUpload = async (files: File[]) => {
-    if (!currentProject?.directoryHandle) return;
+    if (!currentProject) return;
 
     for (const file of files) {
       try {
-        const doc = await DocumentService.importFile(file, currentProject.directoryHandle);
+        // Convert to text
+        const content = await FileConverter.convertToText(file);
+
+        // Generate document name
+        const baseName = file.name.replace(/\.(docx|pdf)$/, '');
+        const documentName = `${baseName}.txt`;
+
+        // Save to Supabase
+        const doc = await SupabaseService.createDocument(
+          currentProject.id,
+          documentName,
+          content
+        );
+        
         addDocument(doc);
       } catch (error) {
         console.error('Failed to import file:', error);
@@ -29,18 +43,21 @@ export const DocumentList: React.FC = () => {
   };
 
   const handleNewDocument = async (name: string) => {
-    if (!currentProject?.directoryHandle) return;
+    if (!currentProject) return;
 
     try {
-      const doc = await DocumentService.createNewDocument(
-        currentProject.directoryHandle,
-        name
+      const doc = await SupabaseService.createDocument(
+        currentProject.id,
+        name.endsWith('.txt') ? name : `${name}.txt`,
+        ''
       );
+      
       addDocument(doc);
       setCurrentDocument(doc);
     } catch (error) {
       console.error('Failed to create document:', error);
-      alert('Failed to create document');
+      console.error('Error details:', JSON.stringify(error, null, 2));
+      alert(`Failed to create document: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   };
 
